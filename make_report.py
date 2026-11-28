@@ -1357,6 +1357,8 @@ def render(snap, news):
 <meta name="theme-color" content="#1a1a1a">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="refresh" content="900">
+<meta http-equiv="cache-control" content="no-cache, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
 <title>Gold - is it time to buy?</title>
 <style>
   @media (max-width:600px){
@@ -1405,6 +1407,8 @@ def render(snap, news):
 
   %(local)s
 
+  %(retail)s
+
   <h2 style="font-size:19px;margin:0 0 6px">What's going on</h2>
   <div style="font-size:16px;font-weight:600;margin-bottom:12px">%(headline)s</div>
   <ul style="padding-left:20px;margin:0 0 30px;font-size:14.5px">%(lines)s</ul>
@@ -1425,8 +1429,6 @@ def render(snap, news):
   <table style="width:100%%;border-collapse:collapse;max-width:330px;margin-bottom:30px;font-size:14px">%(path)s</table>
 
   %(position)s
-
-  %(retail)s
 
   %(dealer)s
 

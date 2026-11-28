@@ -1,0 +1,511 @@
+#!/usr/bin/env python3
+"""Refuse to publish a page that contradicts itself.
+
+This runs on the finished HTML *before* it is written to disk. If a hard
+check fails the build stops and the previous, known-good page stays up.
+That is deliberate: a stale page that is correct is far less damaging than
+a fresh page with a wrong number on it.
+
+Checks are split in two. HARD failures block publication - broken markup,
+a figure that appears twice with two different values, arithmetic that does
+not reconcile. SOFT warnings are printed and allowed through - things that
+are suspicious but can legitimately happen, such as a feed being unavailable.
+
+    python3 selftest.py docs/index.html      # check a file by hand
+"""
+
+import html
+import json
+import re
+import sys
+
+
+class Report:
+    def __init__(self):
+        self.hard = []
+        self.soft = []
+        self.passed = []
+
+    def fail(self, what, detail=""):
+        self.hard.append((what, detail))
+
+    def warn(self, what, detail=""):
+        self.soft.append((what, detail))
+
+    def ok(self, what):
+        self.passed.append(what)
+
+    def summary(self):
+        out = []
+        for w in self.passed:
+            out.append("    ok    %s" % w)
+        for w, d in self.soft:
+            out.append("    warn  %s%s" % (w, (" - " + d) if d else ""))
+        for w, d in self.hard:
+            out.append("    FAIL  %s%s" % (w, (" - " + d) if d else ""))
+        return "\n".join(out)
+
+
+def _text(frag):
+    """Visible text of an HTML fragment."""
+    frag = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", frag, flags=re.S | re.I)
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", frag))).strip()
+
+
+def _nums(frag):
+    """Every number in a fragment, as floats, commas removed."""
+    return [float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*\.?\d*", frag)]
+
+
+def _section(doc, heading, span=9000):
+    """Text of a section, located by its real <h2> and not by the jump menu.
+
+    The jump menu repeats every heading near the top of the page, so a plain
+    string search lands on a nav chip and reads the wrong part of the document.
+    """
+    m = re.search(r"<h2[^>]*>\s*" + re.escape(heading), doc)
+    if not m:
+        i = doc.find("</nav>")
+        j = doc.find(heading, i if i > 0 else 0)
+        if j < 0:
+            return ""
+        start = j
+    else:
+        start = m.start()
+    # Stop at the next heading. A fixed-length window runs into the section
+    # below, and rows from there then mask a wrong figure in this one.
+    nxt = re.search(r"<h2[^>]*>", doc[start + 4:])
+    end = start + 4 + nxt.start() if nxt else start + span
+    return doc[start:min(end, start + span)]
+
+
+# --------------------------------------------------------------------------- #
+#  structural checks
+# --------------------------------------------------------------------------- #
+
+def check_placeholders(doc, r):
+    bad = {
+        "unrendered %% escape": doc.count("%%"),
+        "NaN on the page": len(re.findall(r">\s*NaN|NaN\s*<", doc)),
+        "literal None": len(re.findall(r">\s*None\s*<", doc)),
+        "unfilled {placeholder}": len(re.findall(r"\{[a-z_]{3,}\}", doc)),
+        "python tuple leaked": doc.count("', '"),
+    }
+    hits = {k: v for k, v in bad.items() if v}
+    if hits:
+        r.fail("placeholder scan", json.dumps(hits))
+    else:
+        r.ok("no placeholders, NaN or unrendered escapes")
+
+
+def check_anchors(doc, r):
+    ids = set(re.findall(r'id="([^"]+)"', doc))
+    targets = set(re.findall(r'href="#([^"]+)"', doc))
+    missing = sorted(t for t in targets if t and t not in ids)
+    if missing:
+        r.fail("jump links point nowhere", ", ".join(missing))
+    else:
+        r.ok("every jump link has a target (%d links)" % len(targets))
+
+
+def check_tables(doc, r):
+    """Every row of a table must have the same number of cells as its header."""
+    bad = []
+    for tbl in re.findall(r"<table.*?</table>", doc, re.S):
+        rows = re.findall(r"<tr.*?</tr>", tbl, re.S)
+        if len(rows) < 2:
+            continue
+        def _w(row):
+            n = 0
+            for cell in re.findall(r"<t[dh][^>]*>", row):
+                cs = re.search(r'colspan="?(\d+)', cell)
+                n += int(cs.group(1)) if cs else 1
+            return n
+        widths = [_w(x) for x in rows]
+        head = widths[0]
+        odd = [w for w in widths[1:] if w != head]
+        if odd and head > 1:
+            bad.append("header %d vs rows %s" % (head, sorted(set(odd))))
+    if bad:
+        r.warn("ragged table rows", "; ".join(bad[:3]))
+    else:
+        r.ok("all tables have consistent row widths")
+
+
+def check_scripts_balanced(doc, r):
+    o, c = doc.count("<script"), doc.count("</script>")
+    if o != c:
+        r.fail("unbalanced script tags", "%d open, %d close" % (o, c))
+    else:
+        r.ok("%d script blocks, all closed" % o)
+
+
+# --------------------------------------------------------------------------- #
+#  contradiction checks - the ones that actually matter
+# --------------------------------------------------------------------------- #
+
+def check_shop_price_consistent(doc, snap, r):
+    """The shop's counter rate must read the same in every place it is shown.
+
+    Presence is not enough: if one copy of the figure is wrong the others
+    still match, and a simple "is it on the page" test sails past it. So each
+    section is parsed separately and the values compared against each other.
+    """
+    ret = ((snap.get("indicators") or {}).get("retail") or {}).get("rates") or {}
+    if not ret:
+        r.warn("shop rate absent", "retail feed did not report")
+        return
+
+    def karat_map(section, col):
+        out = {}
+        for row in re.findall(r"<tr>(.*?)</tr>", section, re.S):
+            cells = [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+            if len(cells) <= col:
+                continue
+            km = re.match(r"^(\d{2})k?$", cells[0].strip())
+            if not km:
+                continue
+            try:
+                out[km.group(1)] = float(cells[col].replace(",", "").replace("$", ""))
+            except ValueError:
+                pass
+        return out
+
+    shown = {
+        "shop table": karat_map(_section(doc, "What your shop is charging today", 7000), 1),
+        "break-even": karat_map(_section(doc, "If you sold it straight back", 7000), 1),
+    }
+    m = re.search(r"var SHOP = (\{[^}]*\})", doc)
+    if m:
+        try:
+            shown["dealer checker"] = {k: float(v) for k, v in json.loads(m.group(1)).items()}
+        except ValueError:
+            pass
+
+    bad = []
+    for k, v in ret.items():
+        for where, got in shown.items():
+            if k in got and abs(got[k] - float(v)) > 0.005:
+                bad.append("%sk is %s in %s but %s in the feed"
+                           % (k, format(got[k], ",.2f"), where, format(float(v), ",.2f")))
+    # and cross-compare the sections against one another
+    places = [w for w in shown if shown[w]]
+    for i in range(len(places)):
+        for j in range(i + 1, len(places)):
+            a, b = shown[places[i]], shown[places[j]]
+            for k in set(a) & set(b):
+                if abs(a[k] - b[k]) > 0.005:
+                    bad.append("%sk: %s says %s, %s says %s"
+                               % (k, places[i], format(a[k], ",.2f"),
+                                  places[j], format(b[k], ",.2f")))
+    if bad:
+        r.fail("shop price disagrees between sections", "; ".join(sorted(set(bad))[:4]))
+    else:
+        r.ok("shop counter rate agrees across %d places (%d karats)"
+             % (len(places), len(ret)))
+
+
+def check_live_box(doc, snap, r):
+    """The box at the top of the page is the most-read thing on it.
+
+    Whatever it prints for the shop price and the metal price must be the same
+    figures the rest of the page uses. This is checked separately because the
+    live box is built by a different code path from the tables below it, and a
+    wrong number here is the first thing a reader would see.
+    """
+    def val(eid):
+        m = re.search(r'id="%s"[^>]*>(.*?)</' % eid, doc, re.S)
+        if not m:
+            return None
+        txt = _text(m.group(1))
+        nums = _nums(txt)
+        return nums[0] if nums else None
+
+    ret = ((snap.get("indicators") or {}).get("retail") or {}).get("rates") or {}
+    metal = {}
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            for rr in (mk.get("rows") or []):
+                metal[str(rr.get("karat", "")).rstrip("k")] = rr.get("raw")
+
+    bad = []
+    shop24 = val("lvShop")
+    if shop24 is not None and ret.get("24") is not None:
+        if abs(shop24 - float(ret["24"])) > 0.005:
+            bad.append("live box shop 24k %s vs feed %s"
+                       % (format(shop24, ",.2f"), format(float(ret["24"]), ",.2f")))
+    metal24 = val("lvMetal")
+    if metal24 is not None and metal.get("24") is not None:
+        if abs(metal24 - float(metal["24"])) > 0.005:
+            bad.append("live box metal 24k %s vs table %s"
+                       % (format(metal24, ",.2f"), format(float(metal["24"]), ",.2f")))
+
+    # the headline label must not claim a shop price while showing metal
+    head = ""
+    m = re.search(r'id="lvShopHead"[^>]*>(.*?)</', doc, re.S)
+    if m:
+        head = _text(m.group(1)).lower()
+    if head and "pay" in head and shop24 is not None and metal24 is not None:
+        if abs(shop24 - metal24) < 0.005:
+            bad.append("label says what you pay but prints the metal value")
+
+    if bad:
+        r.fail("live box disagrees with the rest of the page", "; ".join(bad))
+    elif shop24 or metal24:
+        r.ok("live box figures match the tables below")
+
+
+def check_metal_consistent(doc, snap, r):
+    """The metal value per karat must be one number, not two."""
+    rows = {}
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            for rr in (mk.get("rows") or []):
+                rows[str(rr.get("karat", "")).rstrip("k")] = rr.get("raw")
+    if not rows:
+        r.warn("no local metal table", "")
+        return
+    # the break-even table restates the metal value; make sure it matches
+    bad = []
+    for name, span in (("break-even table", _section(doc, "If you sold it straight back", 7000)),
+                       ("shop comparison", _section(doc, "What your shop is charging today", 7000)),
+                       ("local price table", _section(doc, "What it costs where you are", 9000))):
+        if not span:
+            r.warn("%s missing" % name, "")
+            continue
+        for k, v in rows.items():
+            if v and format(float(v), ",.2f") not in span:
+                bad.append("%sk metal %s missing from %s"
+                           % (k, format(float(v), ",.2f"), name))
+        # a figure that is NOT in the feed must not be sitting in the metal
+        # column either - that is how a corrupted cell hides
+        want = {format(float(v), ",.2f") for v in rows.values() if v}
+        for row in re.findall(r"<tr>(.*?)</tr>", span, re.S):
+            cells = [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+            if len(cells) < 3 or not re.match(r"^\d{2}k?$", cells[0].strip()):
+                continue
+            col = 2 if name != "local price table" else 1
+            cell = cells[col].replace("$", "").strip()
+            if re.match(r"^[\d,]+\.\d\d$", cell) and cell not in want:
+                bad.append("%s shows metal %s, which no feed reports"
+                           % (name, cell))
+    if bad:
+        r.fail("metal value differs between sections", "; ".join(bad))
+    else:
+        r.ok("metal value identical across local, shop and break-even tables")
+
+
+def check_breakeven_math(doc, snap, r):
+    """Re-derive the break-even price from the printed numbers."""
+    be = _section(doc, "If you sold it straight back", 6000)
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+    if not be or not spot:
+        return
+    rows = re.findall(r"<tr>(.*?)</tr>", be, re.S)
+    checked = 0
+    for row in rows:
+        cells = [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) != 6:
+            continue
+        try:
+            shop = float(cells[1].replace(",", ""))
+            metal = float(cells[2].replace(",", ""))
+            need = float(cells[4].replace("$", "").replace(",", ""))
+        except ValueError:
+            continue
+        want = spot * (shop / metal)
+        if abs(want - need) > 1.0:
+            r.fail("break-even arithmetic wrong",
+                   "%s: printed %s, recomputed %.0f" % (cells[0], cells[4], want))
+            return
+        checked += 1
+    if checked:
+        r.ok("break-even price reconciles for %d karats" % checked)
+
+
+def check_chart(doc, r):
+    m = re.search(r'<svg[^>]*aria-label="Gold price history chart".*?</svg>', doc, re.S)
+    if not m:
+        r.warn("history chart absent", "not enough recorded points yet")
+        return
+    svg = m.group(0)
+    vb = re.search(r'viewBox="0 0 (\d+) (\d+)"', svg)
+    pl = re.search(r'<polyline points="([^"]+)"', svg)
+    if not vb or not pl:
+        r.fail("chart malformed", "no viewBox or polyline")
+        return
+    W, H = int(vb.group(1)), int(vb.group(2))
+    try:
+        pts = [tuple(map(float, p.split(","))) for p in pl.group(1).split()]
+    except ValueError:
+        r.fail("chart has unparseable points", "")
+        return
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    if any(x != x or y != y for x, y in pts):
+        r.fail("chart contains NaN coordinates", "")
+    elif not (0 <= min(xs) and max(xs) <= W and 0 <= min(ys) and max(ys) <= H):
+        r.fail("chart draws outside its own frame",
+               "x %.0f-%.0f y %.0f-%.0f in %dx%d" % (min(xs), max(xs), min(ys), max(ys), W, H))
+    elif any(b < a for a, b in zip(xs, xs[1:])):
+        r.fail("chart time axis goes backwards", "")
+    else:
+        r.ok("history chart: %d points, all inside the frame" % len(pts))
+
+
+def check_live_cells(doc, r):
+    """Every live-updating cell needs the attributes its script reads."""
+    cells = re.findall(r"<t[dh][^>]*\sdata-lv[^>]*>", doc)
+    bad = []
+    for c in cells:
+        for attr in ("data-prem", "data-dp"):
+            if attr not in c:
+                bad.append("%s missing %s" % (c[:60], attr))
+        prem = re.search(r'data-prem="([^"]*)"', c)
+        if prem:
+            try:
+                float(prem.group(1))
+            except ValueError:
+                bad.append("non-numeric data-prem %r" % prem.group(1))
+    if bad:
+        r.fail("live cells malformed", "; ".join(bad[:3]))
+    elif cells:
+        r.ok("%d live cells carry valid attributes" % len(cells))
+
+
+def check_zakat_default(doc, snap, r):
+    """The zakat box must be right before any JavaScript runs."""
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+    if not spot:
+        return
+    fx = 3.75
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            fx = mk.get("fx_rate") or 3.75
+    m = re.search(r'id="zkOut"[^>]*>(.*?)</div>\s*<div style="margin-top:11px', doc, re.S)
+    if not m:
+        r.warn("zakat box not server-rendered", "")
+        return
+    txt = _text(m.group(1))
+    g24 = spot / 31.1034768 * fx
+    pure = 100.0 * (22.0 / 24.0)
+    want_due = pure * g24 * 0.025
+    got = re.search(r"([\d,]+)\s*SAR\s*due", txt)
+    if not got:
+        r.fail("zakat box shows no figure without JavaScript", txt[:60])
+        return
+    have = float(got.group(1).replace(",", ""))
+    if abs(have - want_due) > 1.5:
+        r.fail("zakat arithmetic wrong",
+               "page says %s, recomputed %.0f" % (got.group(1), want_due))
+    else:
+        r.ok("zakat default reconciles without JavaScript (%s SAR)" % got.group(1))
+
+
+def check_plan_grams(doc, snap, r):
+    """Every dollar level in the plan must convert to riyals correctly."""
+    fx = 3.75
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            fx = mk.get("fx_rate") or 3.75
+    sec = _section(doc, "Your plan", 9000)
+    if not sec:
+        return
+    bad, n = [], 0
+    for m in re.finditer(r"\$([\d,]+)(?:[^<]{0,40}?)(?:&middot;|\(about)\s*([\d,]+)\s*(?:-|SAR)", sec):
+        usd = float(m.group(1).replace(",", ""))
+        sar = float(m.group(2).replace(",", ""))
+        want = usd / 31.1034768 * fx
+        if abs(want - sar) > 1.5:
+            bad.append("$%s -> %s SAR/g, recomputed %.0f" % (m.group(1), m.group(2), want))
+        n += 1
+    if bad:
+        r.fail("plan currency conversion wrong", "; ".join(bad))
+    elif n:
+        r.ok("plan dollar levels convert correctly to riyals (%d checked)" % n)
+
+
+def check_manual_labelled(doc, snap, r):
+    """Nothing hand-entered may appear without saying so."""
+    man = snap.get("manual") or {}
+    srcs = _section(doc, "Where these numbers come from", 30000)
+    if not srcs:
+        r.warn("sources table missing", "")
+        return
+    missing = []
+    for key, m in man.items():
+        if m.get("value") is None or key == "gld_tonnes":
+            continue
+        lab = m.get("label") or key
+        if lab not in srcs:
+            missing.append(lab)
+    if missing:
+        r.fail("hand-entered figure not disclosed", ", ".join(missing))
+    else:
+        r.ok("every hand-entered figure is labelled in the sources table")
+
+
+def check_freshness_column(doc, r):
+    srcs = _section(doc, "Where these numbers come from", 30000)
+    if not srcs:
+        return
+    rows = re.findall(r"<tr>(.*?)</tr>", srcs, re.S)
+    blank = 0
+    for row in rows[1:]:
+        cells = [_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+        if len(cells) >= 4 and not cells[3].strip():
+            blank += 1
+    if blank:
+        r.fail("sources table has rows with no freshness state", "%d rows" % blank)
+    else:
+        r.ok("every sources row states how fresh it is (%d rows)" % max(len(rows) - 1, 0))
+
+
+def check_action_agrees(doc, snap, r):
+    """The action printed at the top must match the engine's own decision."""
+    want = ((snap.get("plain") or {}).get("action") or {}).get("label")
+    if not want:
+        return
+    if want.replace("—", "&mdash;") in doc or want in _text(doc):
+        r.ok("headline action matches the engine (%s)" % want)
+    else:
+        r.fail("headline action does not match the engine", want)
+
+
+def run(doc, snap):
+    r = Report()
+    check_placeholders(doc, r)
+    check_scripts_balanced(doc, r)
+    check_anchors(doc, r)
+    check_tables(doc, r)
+    check_live_cells(doc, r)
+    check_chart(doc, r)
+    check_shop_price_consistent(doc, snap, r)
+    check_live_box(doc, snap, r)
+    check_metal_consistent(doc, snap, r)
+    check_breakeven_math(doc, snap, r)
+    check_zakat_default(doc, snap, r)
+    check_plan_grams(doc, snap, r)
+    check_manual_labelled(doc, snap, r)
+    check_freshness_column(doc, r)
+    check_action_agrees(doc, snap, r)
+    return r
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "docs/index.html"
+    snap_path = sys.argv[2] if len(sys.argv) > 2 else "docs/data.json"
+    doc = open(path, encoding="utf-8").read()
+    try:
+        snap = json.load(open(snap_path, encoding="utf-8"))
+    except Exception:                                  # noqa: BLE001
+        snap = {}
+    rep = run(doc, snap)
+    print(rep.summary())
+    print("\n  %d passed, %d warnings, %d failures"
+          % (len(rep.passed), len(rep.soft), len(rep.hard)))
+    return 1 if rep.hard else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

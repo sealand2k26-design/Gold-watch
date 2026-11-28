@@ -125,3 +125,52 @@ precisely so a stale number can't quietly masquerade as a live one.
   deadlocks. One session per thread, per profile.
 - Responses are cached to `.cache.json`, so a restart is instant and the
   dashboard survives a provider outage by serving the last good value.
+
+## What the page does for you
+
+| Section | What it answers |
+|---|---|
+| Your plan | Your three tranches, each shown in dollars an ounce **and riyals a gram** |
+| What it costs where you are | Saudi and India, metal value beside the real market rate |
+| What your shop is charging | Sona Gold & Diamonds' own counter rate, scraped live |
+| **If you sold it straight back** | The making charge you lose on day one, and the world price that gets you level |
+| How the price has moved | Every reading ever taken, drawn as a chart with your buy price on it |
+| **Zakat on your gold** | Nisab, the 2.5%, and what you would owe at today's price |
+| Is the dealer's price fair? | Type any quote, get a verdict against the live metal value |
+| Where these numbers come from | Every figure, its source, and how fresh it is |
+
+## The build refuses to publish a broken page
+
+`selftest.py` runs on the finished HTML **before** it is written. Fifteen checks,
+including:
+
+* the shop price must read the same in the live box, the shop table, the
+  break-even table and the dealer checker
+* the metal value must be one number across every section that shows it
+* the break-even price is recomputed from the printed figures and must reconcile
+* the zakat figure must be right with JavaScript switched off
+* every dollar level in the plan must convert correctly to riyals a gram
+* anything typed in by hand must be labelled as such, with its date
+* the chart must stay inside its own frame and run forwards in time
+
+If a hard check fails the build stops and **the previous page stays up**. A
+stale page that is correct beats a fresh page that is wrong.
+
+Run the checks by hand:
+
+    python3 selftest.py docs/index.html docs/data.json
+
+## Numbers that are read live
+
+Spot gold (median of two fine-grained feeds), the 24-hour token market, USD/INR
+(median of three), Saudi published rates, Sona's counter rate, the Indian market
+rate (median of two publishers), GLD tonnage (State Street's net assets divided
+by spot), and six FRED series including the one-month Treasury bill used for the
+Fed expectation read.
+
+## Numbers still typed in by hand
+
+Oracle's CDS spread, CoreWeave's 2031 yield, central bank buying per quarter and
+the December hike odds. No free feed exists for any of them, so each is shown on
+the page marked **entered by hand** with the date it was entered. They are never
+dressed up as market data.

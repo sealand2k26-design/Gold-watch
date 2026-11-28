@@ -719,7 +719,24 @@ HISTORY_EVERY = 900  # 15 minutes
 
 
 def log_history(payload):
-    """Append one compact row per interval. Append-only, survives restarts."""
+    """Append one compact row per interval. Append-only, survives restarts.
+
+    Called once per build as well as by the live app, so the record keeps
+    growing on GitHub's hourly runner where no long-lived process exists.
+    Rows closer together than five minutes are skipped, which stops a burst
+    of rebuilds turning into a wall of near-identical points.
+    """
+    try:
+        if os.path.exists(HISTORY_PATH):
+            with open(HISTORY_PATH) as _fh:
+                _lines = [x for x in _fh.read().splitlines() if x.strip()]
+            if _lines:
+                _prev = json.loads(_lines[-1])
+                _pt = datetime.fromisoformat(_prev["ts"])
+                if (datetime.now(timezone.utc) - _pt).total_seconds() < 300:
+                    return
+    except Exception:                                  # noqa: BLE001
+        pass
     i = payload["indicators"]
 
     def g(key, field="value"):
@@ -741,6 +758,24 @@ def log_history(payload):
         "post": payload["posterior"],
         "err": payload["forecast"]["error_pct"],
     }
+
+    # The things the owner actually watches: the spot price shops price off,
+    # the 24-hour token market, and what a gram costs at the counter. Without
+    # these the history file cannot answer "what did I nearly pay last Tuesday".
+    sp = i.get("spot") or {}
+    row["spot"] = sp.get("price")
+    tk = i.get("token") or {}
+    row["token"] = tk.get("price")
+    loc = payload.get("local") or {}
+    for mk in (loc.get("markets") or []):
+        tag = "sar" if mk.get("key") == "ksa" else ("inr" if mk.get("key") == "india" else None)
+        if not tag:
+            continue
+        for rr in (mk.get("rows") or []):
+            if str(rr.get("karat")).startswith("24"):
+                row[tag + "24"] = rr.get("raw")
+                row[tag + "24shop"] = rr.get("with_premium")
+    row["act"] = ((payload.get("plain") or {}).get("action") or {}).get("label")
     if row["gold"] is None:
         return  # a failed fetch is not a data point
     try:
@@ -1071,20 +1106,26 @@ def sona_rates():
     sites publish the metal value, which is not the same thing. Every figure is
     sanity-checked against live spot before it is allowed on the page.
     """
-    # Their CDN will occasionally throttle a burst; one quiet retry is enough.
+    # Their CDN throttles bursts and sometimes answers with a "Verifying your
+    # connection..." interstitial. That page is HTTP 200, so checking the status
+    # code alone is not enough - we must look at what came back.
+    hdrs = {"Accept-Language": "en-US,en;q=0.9",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"}
     r = None
-    for attempt in (0, 1):
+    for attempt in (0, 1, 2):
         try:
             r = session("browser").get("https://sonagoldanddiamonds.com/",
-                                       timeout=(6, 12))
-            if r.status_code == 200:
+                                       headers=hdrs, timeout=(6, 12))
+            if r.status_code == 200 and "Verifying your connection" not in r.text \
+                    and len(r.text) > 50000:
                 break
+            r = None
         except Exception:                                  # noqa: BLE001
             r = None
-        if attempt == 0:
-            time.sleep(1.5)
-    if r is None or r.status_code != 200:
-        raise ValueError("Sona: HTTP %s" % (r.status_code if r is not None else "no response"))
+        if attempt < 2:
+            time.sleep(2.0)
+    if r is None:
+        raise ValueError("Sona: site did not return its rate page")
     t = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", r.text, flags=re.S | re.I)
     t = html_mod.unescape(re.sub(r"<[^>]+>", " ", t))
     t = re.sub(r"\s+", " ", t)
@@ -1550,6 +1591,7 @@ def build_snapshot():
         ("dgs2",     "dgs2",   lambda: fred("DGS2")),
         ("real10",   "real10", lambda: fred("DFII10")),
         ("fedfunds", "ff",     lambda: fred("DFF")),
+        ("bill1m",   "b1m",    lambda: fred("DGS1MO")),
         ("core_pce", "pce",    lambda: fred_yoy("PCEPILFE")),
     ]
     for name, key, fn in macro_jobs:

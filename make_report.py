@@ -17,6 +17,7 @@ Trade-off: it is a photograph, not a video. Re-run it to get a fresh one.
 import html
 import json
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -57,11 +58,24 @@ def load_cfg():
         return {}
 
 
-def plan_block(price, basis_label="Today's price"):
+def _per_gram(usd_oz, fx=3.75):
+    """Dollars an ounce into riyals a gram of 24k - what a counter quotes."""
+    try:
+        return float(usd_oz) / 31.1034768 * fx
+    except (TypeError, ValueError):
+        return None
+
+
+def plan_block(price, basis_label="Today's price", fx=3.75,
+               shop_name=None, shop_prem=None):
     """Render the user's own buying plan, measured against today's price.
 
     `basis_label` names the number being compared, so the sentence can never
     be read against the headline figure when the two are different things.
+
+    Every dollar-an-ounce figure is also given in riyals a gram, because that
+    is the only number any of this can be acted on with. Nobody standing at a
+    counter in Dammam is quoted dollars an ounce.
     """
     cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
     try:
@@ -77,7 +91,10 @@ def plan_block(price, basis_label="Today's price"):
         done = t.get("status") == "done"
         col = C["bull"] if done else "#b0a06a"
         if done:
-            head = "DONE &middot; %s at %s" % (e(t.get("when", "")), money(t.get("price")))
+            _g = _per_gram(t.get("price"), fx)
+            head = ("DONE &middot; %s at %s%s"
+                    % (e(t.get("when", "")), money(t.get("price")),
+                       ("  &middot;  %s SAR/g" % format(_g, ",.0f")) if _g else ""))
             dist = ""
             if price and t.get("price"):
                 diff = float(price) - float(t["price"])
@@ -89,7 +106,12 @@ def plan_block(price, basis_label="Today's price"):
         else:
             lo, hi = t.get("trigger_low"), t.get("trigger_high")
             if lo and hi:
-                head = "WAITING &middot; buy at %s - %s" % (money(lo), money(hi))
+                _gl, _gh = _per_gram(lo, fx), _per_gram(hi, fx)
+                head = ("WAITING &middot; buy at %s - %s%s"
+                        % (money(lo), money(hi),
+                           ("  &middot;  %s - %s SAR/g"
+                            % (format(_gl, ",.0f"), format(_gh, ",.0f")))
+                           if _gl and _gh else ""))
                 dist = ""
                 if price:
                     gap = float(price) - float(hi)
@@ -112,13 +134,26 @@ def plan_block(price, basis_label="Today's price"):
             % (col, e(t.get("label", "Tranche")), col, head, e(t.get("note", "")), dist)
         )
 
-    rules = "".join('<li style="margin-bottom:7px">%s</li>' % e(r) for r in plan.get("rules", []))
+    def _annotate(txt):
+        """Add the riyal-per-gram equivalent after any $ level in a rule."""
+        def sub(m):
+            g = _per_gram(m.group(1).replace(",", ""), fx)
+            return ("%s (about %s SAR a gram of 24k)" % (m.group(0), format(g, ",.0f"))) \
+                if g else m.group(0)
+        return re.sub(r"\$([0-9][0-9,]{2,})", sub, txt)
+
+    rules = "".join('<li style="margin-bottom:7px">%s</li>' % _annotate(e(r))
+                    for r in plan.get("rules", []))
     notes = "".join('<li style="margin-bottom:7px">%s</li>' % e(n) for n in plan.get("buying_notes", []))
 
     return (
         '<h2 style="font-size:19px;margin:0 0 4px">Your plan</h2>'
         '<div style="color:#777;font-size:12.5px;margin-bottom:12px">%s<br>%s</div>'
         '%s'
+        '<div style="color:#888;font-size:12px;margin:-2px 0 10px;line-height:1.5">'
+        'The riyal-per-gram figures are the <b>metal value</b> of 24k at that world '
+        'price%s. A shop adds its making charge on top, so what you hand over at the '
+        'counter is always higher.</div>'
         '<div style="border:1px solid #e3e3e3;border-radius:7px;padding:14px 16px;margin:14px 0 8px;background:#fcfcfa">'
         '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">YOUR RULES</div>'
         '<ul style="padding-left:19px;margin:0;font-size:13.5px">%s</ul></div>'
@@ -126,7 +161,11 @@ def plan_block(price, basis_label="Today's price"):
         '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">'
         'BUYING IT IN SAUDI ARABIA</div>'
         '<ul style="padding-left:19px;margin:0;font-size:13.5px">%s</ul></div>'
-        % (e(plan.get("who", "")), e(plan.get("style", "")), "".join(cards), rules, notes)
+        % (e(plan.get("who", "")), e(plan.get("style", "")), "".join(cards),
+           ((" &mdash; at %s today that is <b>+%s%%</b> on 24k" %
+             (e(shop_name), format(shop_prem, ".1f")))
+            if shop_name and shop_prem else ""),
+           rules, notes)
     )
 
 
@@ -307,6 +346,301 @@ def _freshness(kind, hrs, mkt_open=True):
     return ("%.0fh ago" % hrs, "#999")
 
 
+
+def history_block(snap, cfg):
+    """A plain line chart of what gold has actually done since records began.
+
+    Drawn as inline SVG on the server: no chart library, no network call, no
+    JavaScript. It therefore renders identically in an email, with scripts
+    blocked, and on a phone with a bad signal. The owner's own buy price and
+    the two alert levels are drawn across it so the picture answers the only
+    question that matters - am I above or below where I acted.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.jsonl")
+    try:
+        with open(path) as fh:
+            raw = [json.loads(x) for x in fh.read().splitlines() if x.strip()]
+    except Exception:                                  # noqa: BLE001
+        return ""
+
+    pts = []
+    for r in raw:
+        v = r.get("spot") or r.get("gold")
+        if not v:
+            continue
+        try:
+            t = datetime.fromisoformat(r["ts"])
+        except Exception:                              # noqa: BLE001
+            continue
+        pts.append((t, float(v), r.get("act")))
+    if len(pts) < 2:
+        return ""
+    pts.sort(key=lambda x: x[0])
+
+    # This file gains a row every time the page rebuilds - about twenty-four a
+    # day, for ever. Drawing all of them would bloat the page and draw a line
+    # too dense to read, so thin it out evenly while always keeping the first
+    # and the last point, which are the two the caption talks about.
+    CAP = 240
+    if len(pts) > CAP:
+        step = len(pts) / float(CAP - 1)
+        thinned = [pts[int(i * step)] for i in range(CAP - 1)]
+        thinned.append(pts[-1])
+        seen = set()
+        deduped = []
+        for p in thinned:
+            if p[0] not in seen:
+                seen.add(p[0])
+                deduped.append(p)
+        pts = deduped
+
+    plan = (cfg or {}).get("plan") or {}
+    alerts = (cfg or {}).get("alerts") or {}
+    buy = None
+    for _t in (plan.get("tranches") or []):
+        if _t.get("status") == "done" and _t.get("price"):
+            buy = _t["price"]
+            break
+    lines = []
+    for lab, val, col in (("you bought here", buy, "#2f9e44"),
+                          ("buy the second third", alerts.get("buy_second"), "#1c7ed6"),
+                          ("plan is wrong below this", alerts.get("invalidate"), "#d6336c")):
+        if val:
+            lines.append((lab, float(val), col))
+
+    # Scale to the PRICE, not to the reference levels. A line sitting 10% away
+    # would otherwise flatten the real movement into a straight line and the
+    # chart would say nothing. Levels that fall outside the frame are listed
+    # underneath with their distance instead of being drawn.
+    pv = [p[1] for p in pts]
+    lo, hi = min(pv), max(pv)
+    mid = (lo + hi) / 2.0
+    floor_span = mid * 0.015                     # never less than 1.5% of price
+    if (hi - lo) < floor_span:
+        lo, hi = mid - floor_span / 2.0, mid + floor_span / 2.0
+    pad = (hi - lo) * 0.18
+    lo, hi = lo - pad, hi + pad
+    for _lab, _v, _c in lines:                   # grow a little to catch a near level
+        if hi < _v <= hi + (hi - lo) * 0.35:
+            hi = _v + (hi - lo) * 0.06
+        elif lo > _v >= lo - (hi - lo) * 0.35:
+            lo = _v - (hi - lo) * 0.06
+    W, H, L, R, T, B = 660.0, 190.0, 46.0, 12.0, 12.0, 26.0
+    t0, t1 = pts[0][0].timestamp(), pts[-1][0].timestamp()
+    span = max(t1 - t0, 1.0)
+
+    def X(t):
+        return L + (t.timestamp() - t0) / span * (W - L - R)
+
+    def Y(v):
+        return T + (hi - v) / (hi - lo) * (H - T - B)
+
+    poly = " ".join("%.1f,%.1f" % (X(t), Y(v)) for t, v, _ in pts)
+    area = "%.1f,%.1f %s %.1f,%.1f" % (X(pts[0][0]), H - B, poly, X(pts[-1][0]), H - B)
+
+    rules = []
+    for lab, val, col in lines:
+        if not (lo < val < hi):
+            continue
+        y = Y(val)
+        rules.append(
+            '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" '
+            'stroke-width="1" stroke-dasharray="4 3" opacity=".75"/>'
+            '<text x="%.1f" y="%.1f" font-size="9.5" fill="%s">%s</text>'
+            % (L, y, W - R, y, col, L + 3, y - 3, col, e(lab)))
+
+    grid = []
+    for frac in (0.0, 0.5, 1.0):
+        v = lo + (hi - lo) * frac
+        y = Y(v)
+        grid.append(
+            '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#eee" stroke-width="1"/>'
+            '<text x="4" y="%.1f" font-size="9.5" fill="#999">%s</text>'
+            % (L, y, W - R, y, y + 3, format(v, ",.0f")))
+
+    def when(t):
+        return t.strftime("%d %b %H:%M")
+
+    first, last = pts[0], pts[-1]
+    chg = last[1] - first[1]
+    chgpct = chg / first[1] * 100.0 if first[1] else 0.0
+    col = "#2f9e44" if chg >= 0 else "#d6336c"
+    arrow = "&#9650;" if chg >= 0 else "&#9660;"
+
+    hours = (last[0] - first[0]).total_seconds() / 3600.0
+    if hours < 48:
+        span_txt = "%.0f hours" % hours
+    else:
+        span_txt = "%.0f days" % (hours / 24.0)
+
+    dots = ('<circle cx="%.1f" cy="%.1f" r="3" fill="#8a7a3a"/>'
+            % (X(last[0]), Y(last[1])))
+
+    away = []
+    for lab, val, _c in lines:
+        if lo < val < hi:
+            continue
+        d = (val - last[1]) / last[1] * 100.0
+        away.append("%s %s is %s%% %s" % (e(lab[:1].upper() + lab[1:]), money(val),
+                                          format(abs(d), ".1f"),
+                                          "above" if d > 0 else "below"))
+    offscreen = (" Off the top or bottom of this chart: " + "; ".join(away) + "."
+                 ) if away else ""
+
+    return (
+        '<h2 style="font-size:19px;margin:0 0 4px">How the price has moved</h2>'
+        '<div style="color:#666;font-size:13px;margin-bottom:10px">'
+        'Every reading this page has taken since it started keeping records '
+        '&mdash; %s of them, covering the last %s. '
+        '<b style="color:%s">%s %s (%s%%)</b> over that stretch.</div>'
+        '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:10px 8px 4px;'
+        'background:#fff;margin-bottom:8px;overflow-x:auto">'
+        '<svg viewBox="0 0 %d %d" width="100%%" preserveAspectRatio="xMidYMid meet" '
+        'style="display:block;min-width:300px" role="img" '
+        'aria-label="Gold price history chart">'
+        '%s'
+        '<polygon points="%s" fill="#8a7a3a" opacity=".07"/>'
+        '<polyline points="%s" fill="none" stroke="#8a7a3a" stroke-width="1.8" '
+        'stroke-linejoin="round" stroke-linecap="round"/>'
+        '%s%s'
+        '<text x="%.1f" y="%.1f" font-size="9.5" fill="#999">%s</text>'
+        '<text x="%.1f" y="%.1f" font-size="9.5" fill="#999" text-anchor="end">%s</text>'
+        '</svg></div>'
+        '<div style="color:#888;font-size:12px;margin-bottom:30px">'
+        'Dollars per ounce, the world price. The record grows by one point every '
+        'time this page rebuilds, so it gets more useful the longer it runs.%s</div>'
+        % (len(pts), span_txt, col, arrow, money(abs(chg)), format(chgpct, "+.2f"),
+           int(W), int(H),
+           "".join(grid), area, poly, "".join(rules), dots,
+           L, H - 8, e(when(first[0])),
+           W - R, H - 8, e(when(last[0])), offscreen)
+    )
+
+
+
+def countdown_block(snap, news):
+    """A live countdown to the next thing that can actually move the price.
+
+    The event table already lists dates, but a date is not urgency. This ticks
+    down second by second so the owner can see the Fed meeting approaching
+    without doing arithmetic in their head. Server-rendered first, so it is
+    correct before any JavaScript runs.
+    """
+    evs = [x for x in (news.get("events") or [])
+           if x.get("status") == "upcoming" and x.get("date")]
+    if not evs:
+        return ""
+    key = next((x for x in evs if x.get("key")), evs[0])
+    nxt = evs[0]
+
+    try:
+        when = datetime.strptime(key["date"], "%Y-%m-%d").replace(
+            hour=19, minute=0, tzinfo=timezone.utc)          # FOMC lands ~19:00 UTC
+    except Exception:                                        # noqa: BLE001
+        return ""
+    secs = (when - datetime.now(timezone.utc)).total_seconds()
+    if secs <= 0:
+        return ""
+    d = int(secs // 86400)
+    h = int((secs % 86400) // 3600)
+
+    other = ""
+    if nxt is not key:
+        other = ('<div style="font-size:12.5px;color:#777;margin-top:6px">'
+                 'Before that: <b>%s</b> on %s &mdash; %s</div>'
+                 % (e(nxt.get("label", "")), e(nxt.get("date", "")),
+                    e(nxt.get("why", ""))))
+
+    return (
+        '<div style="border:1px solid #e3d9b0;background:#fffdf5;border-radius:8px;'
+        'padding:12px 15px;margin-bottom:22px">'
+        '<div style="font-size:11px;letter-spacing:.9px;text-transform:uppercase;'
+        'color:#8a7a3a;font-weight:700;margin-bottom:3px">Next thing that can move the price</div>'
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;'
+        'gap:10px;flex-wrap:wrap">'
+        '<div style="font-size:16px;font-weight:700">%s</div>'
+        '<div id="cdClock" style="font-family:ui-monospace,Menlo,monospace;'
+        'font-size:17px;font-weight:800;color:#8a7a3a">%dd %dh</div></div>'
+        '<div style="font-size:13px;color:#555;margin-top:3px">%s</div>'
+        '%s'
+        '</div>'
+        '<script>'
+        '(function(){'
+        'var target=%d*1000, el=document.getElementById("cdClock");'
+        'if(!el) return;'
+        'function tick(){'
+        'var s=Math.floor((target-Date.now())/1000);'
+        'if(s<=0){ el.textContent="happening now"; return; }'
+        'var d=Math.floor(s/86400), h=Math.floor((s%%86400)/3600),'
+        'm=Math.floor((s%%3600)/60), ss=s%%60;'
+        'el.textContent = d+"d "+h+"h "+(m<10?"0":"")+m+"m "+(ss<10?"0":"")+ss+"s";'
+        '}'
+        'tick(); setInterval(tick,1000);'
+        '})();'
+        '</script>'
+        % (e(key.get("label", "")), d, h, e(key.get("why", "")), other,
+           int(when.timestamp()))
+    )
+
+
+
+def fed_expect_block(snap):
+    """What the bond market is actually pricing for the Fed, from live data.
+
+    Everyone quotes CME FedWatch, which has no free feed. But the Treasury
+    bill market answers the same question and FRED publishes it daily: a
+    one-month bill yielding well above the Fed's own overnight rate means
+    traders are positioned for that rate to rise within the month. This is a
+    reading, not a guess, and it is stated as a direction rather than a fake
+    probability - a bill curve cannot tell you the odds to one decimal place.
+    """
+    ind = snap.get("indicators") or {}
+    b = ind.get("bill1m") or {}
+    f = ind.get("fedfunds") or {}
+    bv, fv = b.get("value"), f.get("value")
+    if bv is None or fv is None:
+        return ""
+    gap = (bv - fv) * 100.0                              # basis points
+
+    if gap >= 18:
+        verdict = ("Short-term lenders are demanding noticeably more than the Fed "
+                   "is paying. The bill market is positioned for the Fed to raise "
+                   "rates within the month.")
+        tone, col = "Priced for a rise", "#d6336c"
+    elif gap >= 6:
+        verdict = ("Bills yield a little above the Fed's own rate &mdash; a lean "
+                   "towards higher rates, but nothing emphatic.")
+        tone, col = "Leaning higher", "#e8a33d"
+    elif gap > -6:
+        verdict = ("Bills and the Fed's own rate are in line. The market expects "
+                   "no change in the next month.")
+        tone, col = "Priced for no change", "#2f9e44"
+    else:
+        verdict = ("Bills yield less than the Fed is paying, which is how the "
+                   "market behaves when it expects a cut. That would normally "
+                   "be good for gold.")
+        tone, col = "Priced for a cut", "#1c7ed6"
+
+    return (
+        '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:12px 15px;'
+        'background:#fff;margin:0 0 30px">'
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;'
+        'gap:10px;flex-wrap:wrap;margin-bottom:5px">'
+        '<b style="font-size:15px">What the bond market expects from the Fed</b>'
+        '<span style="font-size:12px;font-weight:700;color:%s">%s</span></div>'
+        '<div style="font-size:13.5px;color:#444;line-height:1.55">%s</div>'
+        '<div style="font-size:12.5px;color:#777;margin-top:7px">'
+        'One-month Treasury bill <b>%s%%</b> (%s) against the Fed&rsquo;s own '
+        'overnight rate <b>%s%%</b> (%s) &mdash; a gap of <b>%s basis points</b>. '
+        'Both read live from the US Federal Reserve&rsquo;s own database.</div>'
+        '</div>'
+        % (col, e(tone), verdict,
+           format(bv, ".2f"), e(b.get("date") or "latest"),
+           format(fv, ".2f"), e(f.get("date") or "latest"),
+           format(gap, "+.0f"))
+    )
+
+
 def sources_block(snap):
     """Every number on the page, with its own timestamp, source and freshness.
 
@@ -382,14 +716,20 @@ def sources_block(snap):
             "derived")
 
     # Anything not read from a market is named as such, with the day it was typed.
-    for _mk, _lbl, _fmt in (("oracle_cds_bp", "Oracle 5-year CDS", "%.0f bp"),
-                            ("cb_buying_tonnes_q", "Central bank buying, per quarter", "%.0f t"),
-                            ("coreweave_2031_yield", "CoreWeave 2031 bond yield", "%.1f%%"),
-                            ("fed_hike_odds_dec", "Market odds, no change in December", "%.0f%%")):
+    # The label and unit come from config so they can never drift away from the
+    # number they describe.
+    for _mk in ("oracle_cds_bp", "cb_buying_tonnes_q", "coreweave_2031_yield",
+                "fed_hike_odds_dec"):
         _m = (_manual or {}).get(_mk) or {}
-        if _m.get("value") is not None:
-            add(_lbl, _fmt % float(_m["value"]), _m.get("asof"),
-                "no free live feed exists - typed in by hand", "manual")
+        if _m.get("value") is None:
+            continue
+        _u = _m.get("unit") or ""
+        _val = ("%s%s" % (format(float(_m["value"]), ",.1f").rstrip("0").rstrip("."), _u)
+                if _u == "%" else
+                "%s %s" % (format(float(_m["value"]), ",.1f").rstrip("0").rstrip("."), _u))
+        add(_m.get("label") or _mk, _val.strip(), _m.get("asof"),
+            "%s - no free live feed, typed in by hand" % (_m.get("source") or "press reports"),
+            "manual")
 
     inr_r = ind.get("inretail") or {}
     if (inr_r.get("rates") or {}).get("24"):
@@ -1143,6 +1483,215 @@ def retail_block(snap):
            (' Their 925 silver is %s SAR/g.' % format(sil, ",.2f")) if sil else ""))
 
 
+
+def breakeven_block(snap):
+    """How far gold has to rise before a buyer gets their money back.
+
+    A shop sells at metal plus making, and buys back at metal. That gap is a
+    real loss the moment you walk out, and almost nobody is shown it. Here it
+    is as one number per karat: the world price gold must reach before today's
+    purchase is worth what was paid for it.
+    """
+    r = (snap.get("indicators") or {}).get("retail") or {}
+    rates = r.get("rates") or {}
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+    if not rates or not spot:
+        return ""
+
+    metal_of, fx = {}, 3.75
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            fx = mk.get("fx_rate") or 3.75
+            for rr in (mk.get("rows") or []):
+                metal_of[str(rr.get("karat", "")).rstrip("k")] = rr.get("raw")
+
+    rows, best = [], None
+    for k in ("24", "22", "21", "18"):
+        if k not in rates or not metal_of.get(k):
+            continue
+        shop, metal = float(rates[k]), float(metal_of[k])
+        gap = (shop / metal - 1) * 100.0
+        need = spot * (shop / metal)              # world price that closes the gap
+        rise = (need / spot - 1) * 100.0
+        if best is None or gap < best[1]:
+            best = (k, gap)
+        col = "#2f9e44" if gap <= 2.5 else ("#e8a33d" if gap <= 4 else "#d6336c")
+        rows.append(
+            '<tr>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee"><b>%sk</b></td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-family:ui-monospace,Menlo,monospace">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-family:ui-monospace,Menlo,monospace">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-weight:700;color:%s">%s%%</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-family:ui-monospace,Menlo,monospace;font-weight:700">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'color:#777">+%s%%</td>'
+            '</tr>'
+            % (e(k), format(shop, ",.2f"), format(metal, ",.2f"),
+               col, format(gap, ".2f"), money(need), format(rise, ".1f")))
+
+    if not rows:
+        return ""
+
+    tip = ""
+    if best:
+        tip = ('<div style="background:#fffbe6;border:1px solid #f0e2a8;border-radius:8px;'
+               'padding:11px 14px;font-size:13.5px;margin-bottom:10px">'
+               'Of the karats on sale, <b>%sk loses you the least</b> &mdash; %s%% between '
+               'buying and selling. A 999 bar or coin is normally the smallest gap of all, '
+               'which is why it is the better way to hold gold as savings rather than as '
+               'something to wear.</div>' % (e(best[0]), format(best[1], ".2f")))
+
+    return (
+        '<h2 style="font-size:19px;margin:0 0 4px">If you sold it straight back</h2>'
+        '<div style="color:#666;font-size:13px;margin-bottom:10px">'
+        'A shop sells at metal plus a making charge and buys back at metal. '
+        'So the day you buy, you are already behind by the making charge. '
+        'This is how far the world gold price has to climb before you are level '
+        'again &mdash; assuming the shop buys back at the full metal value, which '
+        'is the best case. Many pay less.</div>'
+        '%s'
+        '<table style="width:100%%;border-collapse:collapse;font-size:14px;'
+        'margin-bottom:8px">'
+        '<tr style="background:#faf7ec">'
+        '<th style="text-align:left;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">Karat</th>'
+        '<th style="text-align:right;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">You pay</th>'
+        '<th style="text-align:right;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">Metal worth</th>'
+        '<th style="text-align:right;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">You are down</th>'
+        '<th style="text-align:right;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">Level again at</th>'
+        '<th style="text-align:right;padding:5px 8px;font-size:11px;color:#8a7a3a;'
+        'text-transform:uppercase;letter-spacing:.8px">Rise needed</th>'
+        '</tr>%s</table>'
+        '<div style="color:#888;font-size:12px;margin-bottom:30px">'
+        'SAR per gram at %s. "Level again at" is the world price in dollars per ounce. '
+        'Saudi VAT: investment bars and coins of 99.5%%+ purity are zero-rated, '
+        'jewellery is not.</div>'
+        % (tip, "".join(rows), e(r.get("name", "the shop")))
+    )
+
+
+
+def zakat_block(snap):
+    """Zakat on gold, worked out at today's price.
+
+    A Saudi saver holding gold almost certainly needs this number once a year,
+    and it is pure arithmetic on a price this page already knows. Two inputs,
+    nothing stored, nothing sent anywhere. The figures used are the ones in
+    common use - 85 grams of pure gold as the nisab, 2.5% over a lunar year -
+    and the page says plainly where scholars differ instead of pretending the
+    question is settled.
+    """
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+    if not spot:
+        return ""
+    fx = 3.75
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            fx = mk.get("fx_rate") or 3.75
+    g24 = spot / 31.1034768 * fx
+    nisab_sar = g24 * 85.0
+
+    # Work the default case out here as well, so the box says something true
+    # before any JavaScript runs. The script replaces this the moment the page
+    # loads; with scripts blocked it stays, and it stays correct.
+    _pure = 100.0 * (22.0 / 24.0)
+    _val = _pure * g24
+    _due = _val * 0.025
+    _zk_default = (
+        '<div style="font-size:13px;color:#555">That is <b>%s grams of pure gold</b>, '
+        'worth <b>%s SAR</b> at the moment.</div>'
+        '<div style="margin-top:6px;font-size:13px;color:#555">You are over the nisab, '
+        'so zakat applies if you have held it a full lunar year.</div>'
+        '<div style="margin-top:4px;font-size:26px;font-weight:800;color:#8a7a3a">%s SAR'
+        '<span style="font-size:14px;font-weight:600;color:#777"> due</span></div>'
+        '<div style="font-size:13px;color:#777;margin-top:2px">Equal to about %s grams '
+        'of 24k gold, if you would rather pay in metal.</div>'
+        % (format(_pure, ",.1f"), format(_val, ",.0f"), format(_due, ",.0f"),
+           format(_due / g24, ",.1f"))
+    )
+
+    return (
+        '<h2 style="font-size:19px;margin:0 0 4px">Zakat on your gold</h2>'
+        '<div style="color:#666;font-size:13px;margin-bottom:10px">'
+        'Worked out at today&rsquo;s price. Nothing you type here is saved or sent '
+        'anywhere &mdash; it is all done inside your own phone.</div>'
+        '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:14px 16px;'
+        'background:#fff;margin-bottom:8px">'
+        '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'
+        '<label style="font-size:13px;color:#555">How many grams do you own?<br>'
+        '<input id="zkG" type="number" inputmode="decimal" step="any" min="0" value="100" '
+        'style="margin-top:4px;padding:8px 10px;font-size:16px;width:130px;'
+        'border:1px solid #ccc;border-radius:6px"></label>'
+        '<label style="font-size:13px;color:#555">What karat?<br>'
+        '<select id="zkK" style="margin-top:4px;padding:8px 10px;font-size:16px;'
+        'border:1px solid #ccc;border-radius:6px">'
+        '<option value="24">24k</option><option value="22" selected>22k</option>'
+        '<option value="21">21k</option><option value="18">18k</option></select></label>'
+        '</div>'
+        '<div id="zkOut" style="margin-top:12px">%s</div>'
+        '<div style="margin-top:11px;padding-top:10px;border-top:1px solid #eee;'
+        'color:#777;font-size:12.5px;line-height:1.55">'
+        'Based on the figures in common use: zakat becomes due once your gold reaches '
+        '<b>85 grams of pure gold</b> (the nisab) and you have held it for a full '
+        'lunar year, and the rate is <b>2.5%%</b> of its value. Today that threshold '
+        'is worth about <b>%s SAR</b>. '
+        'Scholars differ on jewellery that is genuinely worn day to day &mdash; some '
+        'hold that no zakat is due on it, others that it is. This page cannot settle '
+        'that for you; it only does the arithmetic. Ask someone qualified about your '
+        'own situation, and remember the year is counted on the Hijri calendar, which '
+        'is about 11 days shorter than the one on your phone.</div>'
+        '</div>'
+        '<div style="color:#888;font-size:12px;margin-bottom:30px">'
+        'Updates with the gold price, like the rest of the page.</div>'
+        '<script>'
+        '(function(){'
+        'var oz=31.1034768, fx=%s, live=null;'
+        'window.lvHooks = window.lvHooks || [];'
+        'function $(i){ return document.getElementById(i); }'
+        'function f(n,d){ return n.toLocaleString(undefined,'
+        '{minimumFractionDigits:d,maximumFractionDigits:d}); }'
+        'function calc(){'
+        'var out=$("zkOut"); if(!out) return;'
+        'var g=parseFloat($("zkG").value), k=parseFloat($("zkK").value);'
+        'if(!live){ out.innerHTML=\'<span style="color:#888">waiting for the live price&hellip;</span>\'; return; }'
+        'if(!(g>0)){ out.innerHTML=\'<span style="color:#888">Enter how many grams you own.</span>\'; return; }'
+        'var pur=k/24, pure=g*pur, per24=live/oz*fx, val=pure*per24, due=val*0.025;'
+        'var meets=pure>=85;'
+        'var col=meets?"#8a7a3a":"#2f9e44";'
+        'out.innerHTML='
+        '\'<div style="font-size:13px;color:#555">That is <b>\'+f(pure,1)+\' grams of pure gold</b>, \''
+        '+\'worth <b>\'+f(val,0)+\' SAR</b> at the moment.</div>\''
+        '+(meets'
+        '?\'<div style="margin-top:6px;font-size:13px;color:#555">You are over the nisab, so zakat applies \''
+        '+\'if you have held it a full lunar year.</div>\''
+        '+\'<div style="margin-top:4px;font-size:26px;font-weight:800;color:\'+col+\'">\''
+        '+f(due,0)+\' SAR<span style="font-size:14px;font-weight:600;color:#777"> due</span></div>\''
+        '+\'<div style="font-size:13px;color:#777;margin-top:2px">Equal to about \''
+        '+f(due/per24,1)+\' grams of 24k gold, if you would rather pay in metal.</div>\''
+        ':\'<div style="margin-top:6px;padding:8px 10px;border-left:3px solid \'+col'
+        '+\';background:#fff;border-radius:0 5px 5px 0;font-size:13.5px">Below the nisab \''
+        '+\'on gold alone &mdash; you hold \'+f(pure,1)+\'g of pure gold against a threshold of 85g. \''
+        '+\'No zakat is due on this gold by itself, though it still counts towards your \''
+        '+\'overall wealth if you hold cash or silver as well.</div>\');'
+        '}'
+        'window.lvHooks.push(function(p,m){ live=(m&&m.closed)?m.spot:p; calc(); });'
+        'var a=$("zkG"), b=$("zkK");'
+        'if(a) a.addEventListener("input",calc);'
+        'if(b) b.addEventListener("change",calc);'
+        '})();'
+        '</script>'
+        % (_zk_default, format(nisab_sar, ",.0f"), repr(round(fx, 10)))
+    )
+
+
 def dealer_block(snap):
     """Check a shop's quote against the live benchmark, standing in the shop.
 
@@ -1297,8 +1846,10 @@ def reactive_block(snap, cfg):
       if ($('actHead')) $('actHead').style.color = d.c;
       if (prevLabel && prevLabel !== d.l){
         var box = $('actLabel').parentNode;
-        box.style.transition = 'none'; box.style.boxShadow = '0 0 0 3px ' + d.c;
-        setTimeout(function(){ box.style.transition = 'box-shadow 1.5s'; box.style.boxShadow = 'none'; }, 60);
+        if (box && box.style){
+          box.style.transition = 'none'; box.style.boxShadow = '0 0 0 3px ' + d.c;
+          setTimeout(function(){ box.style.transition = 'box-shadow 1.5s'; box.style.boxShadow = 'none'; }, 60);
+        }
       }
       prevLabel = d.l;
     }
@@ -1306,6 +1857,60 @@ def reactive_block(snap, cfg):
 })();
 </script>
 """.replace("CFG_JSON", cfg_js)
+
+
+
+def _slug(txt):
+    out = []
+    for ch in txt.lower():
+        if ch.isalnum():
+            out.append(ch)
+        elif out and out[-1] != "-":
+            out.append("-")
+    return ("s-" + "".join(out).strip("-"))[:40]
+
+
+def add_nav(doc):
+    """Give every section an anchor and build a jump menu from the real headings.
+
+    Generated from the finished page rather than written by hand, so a new
+    section appears in the menu automatically and the menu can never list
+    something that is not there.
+    """
+    seen, items = set(), []
+
+    def tag(m):
+        whole, attrs, inner = m.group(0), m.group(1), m.group(2)
+        label = html.unescape(re.sub(r"<[^>]+>", "", inner))
+        label = re.sub(r"\s+", " ", label).strip()
+        label = re.sub(r"\s*[\u25cf\u2022].*$", "", label).strip()   # drop status pills
+        if not label:
+            return whole
+        sid = _slug(label)
+        n = 2
+        while sid in seen:
+            sid, n = "%s-%d" % (_slug(label), n), n + 1
+        seen.add(sid)
+        items.append((sid, label))
+        if "id=" in attrs:
+            return whole
+        return "<h2%s id=\"%s\">%s</h2>" % (attrs, sid, inner)
+
+    doc = re.sub(r"<h2([^>]*)>(.*?)</h2>", tag, doc, flags=re.S)
+    if len(items) < 4:
+        return doc.replace("<!--NAV-->", "")
+
+    chips = "".join(
+        '<a href="#%s" style="display:inline-block;padding:5px 10px;margin:0 5px 5px 0;'
+        'border:1px solid #e0d8bd;border-radius:999px;background:#fffdf5;color:#6b5f33;'
+        'text-decoration:none;font-size:12.5px;white-space:nowrap">%s</a>'
+        % (sid, html.escape(lab)) for sid, lab in items)
+
+    nav = ('<nav aria-label="Jump to a section" style="margin:0 0 24px">'
+           '<div style="font-size:11px;letter-spacing:.9px;text-transform:uppercase;'
+           'color:#9a8f66;font-weight:700;margin-bottom:6px">Jump to</div>'
+           '<div>%s</div></nav>' % chips)
+    return doc.replace("<!--NAV-->", nav)
 
 
 def render(snap, news):
@@ -1317,6 +1922,15 @@ def render(snap, news):
     post = snap["posterior"]
     fc = snap["forecast"]
     deltas = snap.get("deltas", {})
+    # measured 24k making charge at the owner's own retailer, read once here
+    _shop_prem24 = None
+    _r24 = ((ind.get("retail") or {}).get("rates") or {}).get("24")
+    for _mk in ((snap.get("local") or {}).get("markets") or []):
+        if _mk.get("key") == "ksa":
+            for _rr in (_mk.get("rows") or []):
+                if str(_rr.get("karat", "")).startswith("24") and _rr.get("raw") and _r24:
+                    _shop_prem24 = (float(_r24) / float(_rr["raw"]) - 1) * 100.0
+
     gold = ind.get("gold", {})
     spot_i = ind.get("spot", {})
     # the headline must be the number that is actually live today
@@ -1536,11 +2150,17 @@ def render(snap, news):
 
   %(live)s
 
+  %(countdown)s
+
+  <!--NAV-->
+
   %(plan)s
 
   %(local)s
 
   %(retail)s
+
+  %(breakeven)s
 
   <h2 style="font-size:19px;margin:0 0 6px">What's going on</h2>
   <div style="font-size:16px;font-weight:600;margin-bottom:12px">%(headline)s</div>
@@ -1552,6 +2172,8 @@ def render(snap, news):
   <h2 style="font-size:19px;margin:0 0 10px">What's pushing the price around</h2>
   %(drivers)s
 
+  %(fedexpect)s
+
   <h2 style="font-size:19px;margin:26px 0 10px">Coming up</h2>
   <table style="width:100%%;border-collapse:collapse;margin-bottom:30px">%(events)s</table>
 
@@ -1561,9 +2183,13 @@ def render(snap, news):
   </div>
   <table style="width:100%%;border-collapse:collapse;max-width:330px;margin-bottom:30px;font-size:14px">%(path)s</table>
 
+  %(history)s
+
   %(position)s
 
   %(dealer)s
+
+  %(zakat)s
 
   %(accuracy)s
 
@@ -1595,17 +2221,30 @@ def render(snap, news):
         "alabel": e(act.get("label", "")),
         "atext": e(act.get("text", "")),
         "live": live_block(snap),
+        "countdown": countdown_block(snap, news),
+        "fedexpect": fed_expect_block(snap),
         "plan": plan_block(
             spot_close or headline,
             "Today's price" if _mkt_open
-            else ("Friday&rsquo;s close (%s)" % money(spot_close or headline))),
+            else ("Friday&rsquo;s close (%s)" % money(spot_close or headline)),
+            next((m.get("fx_rate") or 3.75)
+                 for m in ((snap.get("local") or {}).get("markets") or [{}])
+                 if m.get("key") == "ksa") if any(
+                     m.get("key") == "ksa"
+                     for m in ((snap.get("local") or {}).get("markets") or []))
+            else 3.75,
+            (ind.get("retail") or {}).get("name"),
+            _shop_prem24),
         "local": local_block(snap),
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),
+        "breakeven": breakeven_block(snap),
+        "zakat": zakat_block(snap),
         "dealer": dealer_block(snap),
         "accuracy": accuracy_block(snap),
+        "history": history_block(snap, load_cfg()),
         "sources": sources_block(snap),
         "headline": e(plain.get("headline", "")),
         "lines": lines,
@@ -1620,7 +2259,7 @@ def render(snap, news):
         "wires": feed(news.get("wires", []), 6),
     }
 
-    return doc
+    return add_nav(doc)
 
 
 def main():

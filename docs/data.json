@@ -183,8 +183,14 @@
    }
   ]
  },
- "generated": "2026-11-28 20:04:59 UTC",
+ "generated": "2026-11-28 20:31:42 UTC",
  "indicators": {
+  "bill1m": {
+   "change": 0.05999999999999961,
+   "date": "2026-11-25",
+   "prev": 4.21,
+   "value": 4.27
+  },
   "brent": {
    "asof": "2026-11-27 19:44 UTC",
    "change_pct": 0.221,
@@ -234,7 +240,7 @@
    "value": 3.88
   },
   "fxlive": {
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "inr": 92.9761,
    "n_ok": 3,
    "n_tried": 3,
@@ -269,7 +275,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -468,7 +474,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -526,7 +532,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-28T20:04:58Z",
+    "asof": "2026-11-28T20:31:36Z",
     "each": [
      {
       "rows": {
@@ -559,7 +565,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-28T20:04:58Z",
+    "asof": "2026-11-28T20:31:36Z",
     "each": [
      {
       "rows": {
@@ -614,7 +620,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -634,7 +640,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-28T20:04:56Z",
+   "asof": "2026-11-28T20:31:34Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -650,7 +656,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -679,21 +685,21 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-28T20:04:56Z",
-   "change_pct": -0.16
+   "asof": "2026-11-28T20:31:35Z",
+   "change_pct": -0.15
   },
   "token": {
-   "asof": "2026-11-28T20:04:57Z",
+   "asof": "2026-11-28T20:31:35Z",
    "n_ok": 3,
-   "price": 3644.95,
+   "price": 3644.81,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3644.95
+     "price": 3644.81
     },
     {
      "name": "Kraken XAUT",
-     "price": 3644.5
+     "price": 3643.7
     },
     {
      "name": "OKX PAXG",
@@ -724,7 +730,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-28T20:04:57Z",
+   "inr_asof": "2026-11-28T20:31:35Z",
    "usdinr": 92.9761,
    "usdsar": 3.75,
    "usdsar_market": 3.7512

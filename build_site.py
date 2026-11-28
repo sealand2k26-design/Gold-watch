@@ -51,7 +51,25 @@ def main():
         "events": safe(lambda: app.event_calendar(cfg), [], "calendar"),
     }
 
+    # Record this reading BEFORE rendering, so the chart on the page always
+    # includes the price printed at the top of that same page. The live app's
+    # background logger never runs on GitHub's builder, so without this the
+    # history file would be frozen for ever and the chart would be a fossil.
+    safe(lambda: app.log_history(snap), None, "history log")
+
     doc = make_report.render(snap, news)
+
+    # Nothing is written until the page has checked itself. If a hard check
+    # fails we keep the previous page, which is stale but correct, rather than
+    # publishing a fresh one that contradicts itself.
+    import selftest
+    rep = selftest.run(doc, snap)
+    print(rep.summary())
+    print("  self-test: %d passed, %d warnings, %d failures"
+          % (len(rep.passed), len(rep.soft), len(rep.hard)))
+    if rep.hard:
+        print("  REFUSING TO PUBLISH - the previous page stays up.", file=sys.stderr)
+        return 2
 
     os.makedirs(OUT_DIR, exist_ok=True)
     index = os.path.join(OUT_DIR, "index.html")

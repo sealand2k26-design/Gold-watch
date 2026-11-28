@@ -146,6 +146,12 @@ def local_block(snap):
             names = ", ".join(srcs.get("sources") or [])
             head = ("Read straight off %s - the rate being published in the market right now, "
                     "not worked out from the dollar price." % (names or "local price sites"))
+        elif m.get("premium_measured"):
+            # the left column is converted from spot, but the right-hand column
+            # is a real published rate - say exactly that, nothing vaguer
+            head = ("Left column converted from live spot. Right column read straight off "
+                    "%s, so it already includes duty, tax and the local premium."
+                    % (m.get("premium_source") or "local publishers"))
         else:
             head = ("Local sites could not be read this time, so these are converted from "
                     "the spot price instead.")
@@ -196,8 +202,14 @@ def local_block(snap):
             '</div>'
             % (e(m["label"]), e(m["fx_label"]), e(m["currency"]), e(m["unit"]),
                (e(m["premium_label"]) if m.get("premium_measured")
-                else "+ %s %s%%" % (e(m["premium_label"]), m["premium_pct"])),
-               "".join(rows), e(m["note"]))
+                else "+ %s %s%% (estimate)" % (e(m["premium_label"]), m["premium_pct"])),
+               "".join(rows),
+               (e(m["note"]) + (
+                   '<br><b style="color:#b56a00">The %s%% add-on in the right-hand column is '
+                   'an estimate typed in by hand on %s, not a live reading &mdash; '
+                   'treat that column as a guide only.</b>'
+                   % (m["premium_pct"], e(m.get("premium_entered") or "an earlier date"))
+                   if m.get("premium_assumed") and not m.get("premium_measured") else "")))
         )
 
     nb = loc.get("next_buy") or {}
@@ -267,8 +279,12 @@ def _age_hours(stamp):
 
 def _freshness(kind, hrs, mkt_open=True):
     """Say in plain words why a number carries the timestamp it does."""
+    if kind == "published_rate":
+        return ("today&rsquo;s published rate", "#2f9e44")
     if hrs is None:
         return ("&mdash;", "#999")
+    if kind == "derived":
+        return ("computed live", "#2f9e44")
     if kind == "spot" and not mkt_open:
         # the OTC market is shut: our fetch is recent, the PRICE is Friday's
         return ("Friday&rsquo;s close", "#9aa0a6")
@@ -284,6 +300,8 @@ def _freshness(kind, hrs, mkt_open=True):
         return ("market shut since Friday", "#2f9e44" if hrs < 80 else "#e8a33d")
     if kind == "fred":
         return ("latest FRED has", "#2f9e44" if hrs < 120 else "#e8a33d")
+    if kind == "manual":
+        return ("entered by hand", "#e8a33d" if hrs < 720 else "#d6336c")
     if kind == "monthly":
         return ("monthly release", "#2f9e44" if hrs < 1500 else "#e8a33d")
     return ("%.0fh ago" % hrs, "#999")
@@ -298,6 +316,7 @@ def sources_block(snap):
     ind = snap.get("indicators") or {}
     loc = snap.get("local") or {}
     _mkt_open = bool((ind.get("session") or {}).get("open"))
+    _manual = (snap.get("manual") or {})
     rows, oldest, oldest_name = [], 0.0, ""
 
     def add(label, val, stamp, src, kind):
@@ -347,19 +366,45 @@ def sources_block(snap):
 
     # the published local rate tables the page now reads directly
     pub = ind.get("published") or {}
-    for mkey, mlabel in (("ksa", "Saudi 24k, per gram"), ("india", "India 24k, per gram")):
+    for mkey, mlabel in (("ksa", "Saudi 24k, per gram"),
+                         ("india", "Gold in rupees at the world price, per gram")):
         blk = pub.get(mkey) or {}
         k = (blk.get("karats") or {}).get("24k") or {}
         if k.get("value"):
             add(mlabel, format(k["value"], ",.2f"), blk.get("asof"),
-                ", ".join(blk.get("sources") or []) or "local price sites", "market24")
+                ", ".join(blk.get("sources") or []) or "local price sites", "spot")
+
+    gt = ind.get("gldt") or {}
+    if gt.get("value"):
+        add("Gold held by the GLD trust", "%s t" % format(gt["value"], ",.1f"),
+            gt.get("asof"),
+            "State Street net assets (%s) divided by live spot" % (gt.get("their_date") or "daily"),
+            "derived")
+
+    # Anything not read from a market is named as such, with the day it was typed.
+    for _mk, _lbl, _fmt in (("oracle_cds_bp", "Oracle 5-year CDS", "%.0f bp"),
+                            ("cb_buying_tonnes_q", "Central bank buying, per quarter", "%.0f t"),
+                            ("coreweave_2031_yield", "CoreWeave 2031 bond yield", "%.1f%%"),
+                            ("fed_hike_odds_dec", "Market odds, no change in December", "%.0f%%")):
+        _m = (_manual or {}).get(_mk) or {}
+        if _m.get("value") is not None:
+            add(_lbl, _fmt % float(_m["value"]), _m.get("asof"),
+                "no free live feed exists - typed in by hand", "manual")
+
+    inr_r = ind.get("inretail") or {}
+    if (inr_r.get("rates") or {}).get("24"):
+        _dts = [v for v in (inr_r.get("their_dates") or {}).values() if v]
+        add("India market rate, 24k/g", format(inr_r["rates"]["24"], ",.2f"),
+            "their stamp %s" % (_dts[0] if _dts else "today"),
+            "%s (median of %s)" % (", ".join(inr_r.get("sources") or []), inr_r.get("n_ok")),
+            "published_rate")
 
     ret = ind.get("retail") or {}
     if (ret.get("rates") or {}).get("22"):
         add("Shop counter rate, 22k", format(ret["rates"]["22"], ",.2f"),
-            ret.get("asof"),
-            "%s (%s)" % (ret.get("name", "local retailer"), ret.get("their_stamp") or "dated"),
-            "market24")
+            "their stamp %s" % (ret.get("their_stamp") or "today"),
+            "%s, read from their site" % ret.get("name", "local retailer"),
+            "published_rate")
 
     if not rows:
         return ""
@@ -742,11 +787,18 @@ def _spread_table(snap):
     """
     pub = (snap.get("indicators") or {}).get("published") or {}
     loc = snap.get("local") or {}
+    inr = (snap.get("indicators") or {}).get("inretail") or {}
     out = []
     for m in (loc.get("markets") or []):
         mk = m.get("key")
         blk = pub.get(mk) or {}
-        each = blk.get("each") or []
+        each = list(blk.get("each") or [])
+        if mk == "india":
+            # Indian publishers quote the DOMESTIC rate (duty + GST included),
+            # which is a different quantity from the converted world price.
+            for nm, vals in (inr.get("each") or {}).items():
+                each.append({"source": nm,
+                             "rows": {"24k": vals.get("24"), "22k": vals.get("22")}})
         rows = []
         for r in m.get("rows", []):
             if r.get("karat") not in ("24k", "22k"):

@@ -1139,6 +1139,107 @@ def sona_rates():
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+def india_retail():
+    """The Indian domestic gold rate, read from Indian publishers.
+
+    This is NOT the world price converted. Indian retail carries 6% import
+    duty, 3% GST and a local market premium, so a converted figure understates
+    it by roughly 15%. Two independent Indian publishers are read and the
+    median taken; their disagreement is reported rather than hidden.
+    """
+    ua = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+          "Chrome/122 Safari/537.36")
+    each, dates = {}, {}
+
+    def flat(resp):
+        # decode explicitly: requests guesses latin-1 here and destroys the rupee sign
+        txt = resp.content.decode("utf-8", "replace")
+        t = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", txt, flags=re.S | re.I)
+        return re.sub(r"[|\s]*\|[|\s]*", "|", html_mod.unescape(re.sub(r"<[^>]+>", "|", t)))
+
+    # --- goodreturns: a dated 10-day per-gram series, newest row first
+    try:
+        t = flat(session("browser").get("https://www.goodreturns.in/gold-rates/",
+                                        headers={"User-Agent": ua}, timeout=(6, 12)))
+        m = re.search(r"\(1 gram\)\|Date\|24K\|22K\|([A-Za-z]{3} \d{1,2}, \d{4})\|"
+                      r"\u20b9([\d,]+)\|\([^)]*\)\|\u20b9([\d,]+)\|", t)
+        if m:
+            each["goodreturns.in"] = {
+                "24": float(m.group(2).replace(",", "")),
+                "22": float(m.group(3).replace(",", "")),
+            }
+            dates["goodreturns.in"] = m.group(1)
+    except Exception:                                      # noqa: BLE001
+        pass
+
+    # --- bankbazaar: per-8-gram city table (22K, 24K, 18K); median across cities
+    try:
+        t = flat(session("browser").get("https://www.bankbazaar.com/gold-rate.html",
+                                        headers={"User-Agent": ua}, timeout=(6, 14)))
+        rows = re.findall(r"\|[A-Z][a-zA-Z ]{3,18}\|\u20b9 ([\d,]+)\|\([^)]*\)\|"
+                          r"\u20b9 ([\d,]+)\|\([^)]*\)\|\u20b9 ([\d,]+)\|", t)
+        if len(rows) >= 20:
+            v22 = sorted(float(a.replace(",", "")) / 8.0 for a, _b, _c in rows)
+            v24 = sorted(float(b.replace(",", "")) / 8.0 for _a, b, _c in rows)
+            each["bankbazaar.com"] = {"24": v24[len(v24) // 2], "22": v22[len(v22) // 2]}
+            md = re.search(r"Today: 18K, 22K & 24K - ([\d]{1,2} [A-Za-z]{3} \d{4})", t)
+            dates["bankbazaar.com"] = md.group(1) if md else None
+    except Exception:                                      # noqa: BLE001
+        pass
+
+    if not each:
+        raise ValueError("India: no publisher could be read")
+
+    out, spread = {}, {}
+    for k in ("24", "22"):
+        vals = sorted(v[k] for v in each.values() if v.get(k))
+        if not vals:
+            continue
+        n = len(vals)
+        out[k] = round(vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2.0, 2)
+        spread[k] = round((vals[-1] / vals[0] - 1) * 100, 3) if vals[0] else 0.0
+
+    return {"rates": out, "each": each, "spread_pct": spread,
+            "sources": sorted(each.keys()), "their_dates": dates,
+            "n_ok": len(each),
+            "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def gld_tonnes():
+    """Gold held by the SPDR Gold Trust, derived live instead of typed in.
+
+    State Street publishes the fund's net assets daily. Dividing that by the
+    gold price gives the tonnage in the vault, so this number now moves with
+    the market and with real inflows instead of sitting at whatever was last
+    entered by hand.
+    """
+    ua = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+          "Chrome/122 Safari/537.36")
+    r = session("browser").get(
+        "https://www.ssga.com/us/en/intermediary/etfs/spdr-gold-shares-gld",
+        headers={"User-Agent": ua}, timeout=(6, 14))
+    r.raise_for_status()
+    # the embedded JSON arrives HTML-entity encoded, so unescape before parsing
+    t = html_mod.unescape(r.content.decode("utf-8", "replace"))
+    m = re.search(r'"aum"\s*:\s*\{[^{}]*?"originalValue"\s*:\s*"([\d.]+)"', t)
+    if not m:
+        raise ValueError("GLD: assets figure not found")
+    aum = float(m.group(1))
+    d = re.search(r'"aum"\s*:\s*\{[^{}]*?"asOfDateSimple"\s*:\s*"([^"]+)"', t)
+
+    spot = (cached("spot", spot_gold) or {}).get("price")
+    if not spot:
+        raise ValueError("GLD: no spot price to convert with")
+    oz_per_tonne = 32150.7466
+    tonnes = aum / (spot * oz_per_tonne)
+    if not (200 < tonnes < 3000):
+        raise ValueError("GLD: implausible tonnage %.1f" % tonnes)
+    return {"value": round(tonnes, 1), "aum_usd": aum,
+            "their_date": d.group(1) if d else None,
+            "unit": "tonnes", "source": "State Street (GLD net assets) / live spot",
+            "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
 def market_state():
     """Is the spot gold market trading right now?
 
@@ -1312,6 +1413,8 @@ def local_prices(indicators, cfg):
             "grams": 1,
             "premium_pct": ksa.get("dealer_premium_pct", 0),
             "premium_label": "typical dealer premium",
+            "premium_assumed": True,
+            "premium_entered": ksa.get("dealer_premium_entered"),
             "rows": rows("ksa", ksa.get("karats", [24]), ksa.get("dealer_premium_pct", 0),
                          fx["usdsar"], 1),
             "note": ksa.get("note", ""),
@@ -1336,6 +1439,7 @@ def local_prices(indicators, cfg):
                     hit += 1
             if hit:
                 mk["premium_measured"] = True
+                mk["premium_assumed"] = False
                 mk["premium_source"] = shop.get("name", "local retailer")
                 mk["premium_stamp"] = shop.get("their_stamp")
                 mk["premium_label"] = "%s counter rate" % shop.get("name", "shop")
@@ -1356,10 +1460,39 @@ def local_prices(indicators, cfg):
             "fx_label": "1 USD = %.2f INR" % fx["usdinr"],
             "premium_pct": ind.get("import_duty_gst_pct", 0),
             "premium_label": "import duty + GST",
+            "premium_assumed": True,
+            "premium_entered": ind.get("import_duty_entered"),
             "rows": rows("india", ind.get("karats", [24]), ind.get("import_duty_gst_pct", 0),
                          fx["usdinr"], int(ind.get("grams", 8))),
             "note": ind.get("note", ""),
         })
+        # Same rule as Saudi: a published Indian rate beats an assumed duty.
+        try:
+            inr_shop = (cached("inretail", india_retail) or {})
+            irates = inr_shop.get("rates") or {}
+        except Exception:                                  # noqa: BLE001
+            inr_shop, irates = {}, {}
+        if irates:
+            mk = out["markets"][-1]
+            gms = int(ind.get("grams", 1))
+            hit = 0
+            for r in mk["rows"]:
+                kk = r["karat"].rstrip("k")
+                if kk in irates and r.get("raw"):
+                    r["with_premium"] = round(float(irates[kk]) * gms, 2)
+                    r["prem_measured"] = round((r["with_premium"] / r["raw"] - 1) * 100, 2)
+                    hit += 1
+            if hit:
+                mk["premium_measured"] = True
+                mk["premium_assumed"] = False
+                mk["premium_source"] = ", ".join(inr_shop.get("sources") or [])
+                mk["premium_label"] = "Indian market rate (%s)" % (
+                    ", ".join(inr_shop.get("sources") or []) or "published")
+                mk["premium_spread_pct"] = inr_shop.get("spread_pct") or {}
+                prems = [r["prem_measured"] for r in mk["rows"]
+                         if r.get("prem_measured") is not None]
+                if prems:
+                    mk["premium_pct"] = round(sum(prems) / len(prems), 2)
 
     # What the next planned buy level looks like in local money.
     plan = cfg.get("plan") or {}
@@ -1398,6 +1531,8 @@ def build_snapshot():
         "session": lambda: market_state(),
         "token":   lambda: cached("token", token_gold),
         "retail":  lambda: cached("retail", sona_rates),
+        "inretail": lambda: cached("inretail", india_retail),
+        "gldt":    lambda: cached("gldt", gld_tonnes),
         "published": lambda: cached("published", published_rates),
     }
     with ThreadPoolExecutor(max_workers=8) as pool:

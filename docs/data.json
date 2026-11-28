@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-28 19:41:49 UTC",
+ "generated": "2026-11-28 20:04:59 UTC",
  "indicators": {
   "brent": {
    "asof": "2026-11-27 19:44 UTC",
@@ -234,7 +234,7 @@
    "value": 3.88
   },
   "fxlive": {
-   "asof": "2026-11-28T19:41:45Z",
+   "asof": "2026-11-28T20:04:57Z",
    "inr": 92.9761,
    "n_ok": 3,
    "n_tried": 3,
@@ -267,6 +267,14 @@
    "peak_date": "29 Jan 2026",
    "price": 334.4,
    "trough": 322.8699951171875
+  },
+  "gldt": {
+   "asof": "2026-11-28T20:04:57Z",
+   "aum_usd": 120072651176.79,
+   "source": "State Street (GLD net assets) / live spot",
+   "their_date": "Nov 27 2026",
+   "unit": "tonnes",
+   "value": 1022.1
   },
   "gold": {
    "asof": "2026-11-27 19:44 UTC",
@@ -459,6 +467,36 @@
    ],
    "trough": 2608.10009765625
   },
+  "inretail": {
+   "asof": "2026-11-28T20:04:57Z",
+   "each": {
+    "bankbazaar.com": {
+     "22": 11820.0,
+     "24": 12411.0
+    },
+    "goodreturns.in": {
+     "22": 11720.0,
+     "24": 12786.0
+    }
+   },
+   "n_ok": 2,
+   "rates": {
+    "22": 11770.0,
+    "24": 12598.5
+   },
+   "sources": [
+    "bankbazaar.com",
+    "goodreturns.in"
+   ],
+   "spread_pct": {
+    "22": 0.853,
+    "24": 3.022
+   },
+   "their_dates": {
+    "bankbazaar.com": "29 Nov 2026",
+    "goodreturns.in": "Nov 28, 2026"
+   }
+  },
   "ndx": {
    "asof": "2026-11-27 19:15 UTC",
    "change_pct": 2.609,
@@ -488,7 +526,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-28T19:41:47Z",
+    "asof": "2026-11-28T20:04:58Z",
     "each": [
      {
       "rows": {
@@ -521,7 +559,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-28T19:41:47Z",
+    "asof": "2026-11-28T20:04:58Z",
     "each": [
      {
       "rows": {
@@ -576,7 +614,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-28T19:41:46Z",
+   "asof": "2026-11-28T20:04:57Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -596,7 +634,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-28T19:41:45Z",
+   "asof": "2026-11-28T20:04:56Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -612,7 +650,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-28T19:41:45Z",
+   "asof": "2026-11-28T20:04:57Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -641,25 +679,25 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-28T19:41:45Z",
-   "change_pct": -0.19
+   "asof": "2026-11-28T20:04:56Z",
+   "change_pct": -0.16
   },
   "token": {
-   "asof": "2026-11-28T19:41:45Z",
+   "asof": "2026-11-28T20:04:57Z",
    "n_ok": 3,
-   "price": 3643.55,
+   "price": 3644.95,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3643.28
+     "price": 3644.95
     },
     {
      "name": "Kraken XAUT",
-     "price": 3643.55
+     "price": 3644.5
     },
     {
      "name": "OKX PAXG",
-     "price": 3645.7
+     "price": 3647.1
     }
    ]
   },
@@ -686,7 +724,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-28T19:41:45Z",
+   "inr_asof": "2026-11-28T20:04:57Z",
    "usdinr": 92.9761,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -700,6 +738,8 @@
     "key": "ksa",
     "label": "Saudi Arabia",
     "note": "The left column is the benchmark Saudi shops price off. Investment bars and coins 99.5%+ are VAT-zero-rated; jewellery is not - you pay 15% VAT plus a making charge you cannot resell.",
+    "premium_assumed": false,
+    "premium_entered": "2026-11-04",
     "premium_label": "Sona Gold & Diamonds counter rate",
     "premium_measured": true,
     "premium_pct": 2.91,
@@ -769,8 +809,16 @@
     "key": "india",
     "label": "India",
     "note": "Indian retail sits well above the world price: 6% import duty, 3% GST, plus the local market premium. Jewellers add making charges on top of that.",
-    "premium_label": "import duty + GST",
-    "premium_pct": 14.5,
+    "premium_assumed": false,
+    "premium_entered": "2026-11-04",
+    "premium_label": "Indian market rate (bankbazaar.com, goodreturns.in)",
+    "premium_measured": true,
+    "premium_pct": 16.45,
+    "premium_source": "bankbazaar.com, goodreturns.in",
+    "premium_spread_pct": {
+     "22": 0.853,
+     "24": 3.022
+    },
     "rows": [
      {
       "basis": "computed",
@@ -778,11 +826,12 @@
       "gap_pct": 0.0,
       "karat": "24k",
       "n_sources": 0,
+      "prem_measured": 15.34,
       "published": 10955.59,
       "purity": 1.0,
       "purity_pct": 100.0,
       "raw": 10922.69,
-      "with_premium": 12506.48
+      "with_premium": 12598.5
      },
      {
       "basis": "computed",
@@ -790,11 +839,12 @@
       "gap_pct": 0.0,
       "karat": "22k",
       "n_sources": 0,
+      "prem_measured": 17.55,
       "published": 10035.32,
       "purity": 0.9166666666666666,
       "purity_pct": 91.7,
       "raw": 10012.47,
-      "with_premium": 11464.28
+      "with_premium": 11770.0
      }
     ],
     "unit": "per gram"

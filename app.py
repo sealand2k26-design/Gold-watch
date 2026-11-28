@@ -1307,7 +1307,7 @@ def local_prices(indicators, cfg):
             "label": ksa.get("label", "Saudi Arabia"),
             "currency": ksa.get("currency", "SAR"),
             "unit": ksa.get("unit", "per gram"),
-            "fx_rate": round(fx["usdsar"], 4),
+            "fx_rate": round(fx["usdsar"], 10),
             "fx_label": "1 USD = %.2f SAR (the official peg, which is what Saudi gold shops price off)" % fx["usdsar"],
             "grams": 1,
             "premium_pct": ksa.get("dealer_premium_pct", 0),
@@ -1316,6 +1316,33 @@ def local_prices(indicators, cfg):
                          fx["usdsar"], 1),
             "note": ksa.get("note", ""),
         })
+        # A real counter rate beats an assumed premium. When the retailer feed is
+        # healthy, every "what you would pay" figure on the page becomes measured
+        # rather than estimated, so no two sections can disagree.
+        try:
+            shop = (cached("retail", sona_rates) or {})
+            srates = shop.get("rates") or {}
+        except Exception:                                  # noqa: BLE001
+            srates = {}
+        if srates:
+            mk = out["markets"][-1]
+            hit = 0
+            for r in mk["rows"]:
+                kk = r["karat"].rstrip("k")
+                if kk in srates:
+                    r["with_premium"] = round(float(srates[kk]), 2)
+                    r["prem_measured"] = round((srates[kk] / r["raw"] - 1) * 100, 2) \
+                        if r.get("raw") else None
+                    hit += 1
+            if hit:
+                mk["premium_measured"] = True
+                mk["premium_source"] = shop.get("name", "local retailer")
+                mk["premium_stamp"] = shop.get("their_stamp")
+                mk["premium_label"] = "%s counter rate" % shop.get("name", "shop")
+                prems = [r["prem_measured"] for r in mk["rows"]
+                         if r.get("prem_measured") is not None]
+                mk["premium_pct"] = round(sum(prems) / len(prems), 2) if prems else \
+                    mk["premium_pct"]
 
     ind = conf.get("india")
     if ind and fx["usdinr"]:
@@ -1325,7 +1352,7 @@ def local_prices(indicators, cfg):
             "currency": ind.get("currency", "INR"),
             "unit": ind.get("unit", "per 8 g (1 pavan)"),
             "grams": int(ind.get("grams", 8)),
-            "fx_rate": round(fx["usdinr"], 3),
+            "fx_rate": round(fx["usdinr"], 10),
             "fx_label": "1 USD = %.2f INR" % fx["usdinr"],
             "premium_pct": ind.get("import_duty_gst_pct", 0),
             "premium_label": "import duty + GST",

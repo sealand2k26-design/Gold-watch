@@ -153,7 +153,7 @@ def local_block(snap):
             cal = (r["raw"] / r["computed"]) if r.get("computed") else 1.0
             attrs = ('data-lv="1" data-fx="%s" data-g="%s" data-pur="%s" data-dp="%s" data-cal="%s"'
                      % (m["fx_rate"], grams, r.get("purity", r["purity_pct"] / 100.0), dp,
-                        round(cal, 6)))
+                        round(cal, 12)))
             rows.append(
                 '<tr>'
                 '<td style="padding:7px 8px;border-bottom:1px solid #eee"><b>%s</b>'
@@ -166,7 +166,10 @@ def local_block(snap):
                 '</tr>'
                 % (e(r["karat"]), r["purity_pct"],
                    attrs, format(r["raw"], ",.2f"),
-                   attrs, m["premium_pct"], format(r["with_premium"], ",.2f"))
+                   attrs,
+                   repr(round((r["with_premium"] / r["raw"] - 1) * 100, 10)
+                        if r.get("raw") else (m["premium_pct"] or 0)),
+                   format(r["with_premium"], ",.2f"))
             )
         cards.append(
             '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:14px 16px;'
@@ -182,12 +185,14 @@ def local_block(snap):
             '<th style="text-align:right;padding:4px 8px;font-size:11px;color:#999;'
             'text-transform:uppercase;letter-spacing:.8px">Benchmark</th>'
             '<th style="text-align:right;padding:4px 8px;font-size:11px;color:#8a7a3a;'
-            'text-transform:uppercase;letter-spacing:.8px">+ %s %s%%</th></tr>'
+            'text-transform:uppercase;letter-spacing:.8px">%s</th></tr>'
             '%s</table>'
             '<div style="color:#666;font-size:12.5px;margin-top:9px;line-height:1.5">%s</div>'
             '</div>'
             % (e(m["label"]), e(m["fx_label"]), e(m["currency"]), e(m["unit"]),
-               e(m["premium_label"]), m["premium_pct"], "".join(rows), e(m["note"]))
+               (e(m["premium_label"]) if m.get("premium_measured")
+                else "+ %s %s%%" % (e(m["premium_label"]), m["premium_pct"])),
+               "".join(rows), e(m["note"]))
         )
 
     nb = loc.get("next_buy") or {}
@@ -982,12 +987,22 @@ def retail_block(snap):
     prem = r.get("premium_pct") or {}
     spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
 
+    # Read the metal value out of the local price table rather than recomputing
+    # it, so the same quantity can never appear twice with two different values.
+    metal_of = {}
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") == "ksa":
+            for rr in mk.get("rows") or []:
+                metal_of[str(rr.get("karat", "")).rstrip("k")] = rr.get("raw")
+
     rows = []
     for k in ("24", "22", "21", "18"):
         if k not in rates:
             continue
-        metal = (spot / 31.1034768 * 3.75 * (int(k) / 24.0)) if spot else None
-        p = prem.get(k)
+        metal = metal_of.get(k)
+        if metal is None and spot:
+            metal = spot / 31.1034768 * 3.75 * (int(k) / 24.0)
+        p = ((rates[k] / metal - 1) * 100) if metal else prem.get(k)
         col = "#2f9e44" if (p is not None and p <= 3) else (
             "#e8a33d" if (p is not None and p <= 6) else "#d6336c")
         rows.append(

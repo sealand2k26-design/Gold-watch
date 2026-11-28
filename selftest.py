@@ -403,7 +403,12 @@ def check_zakat_default(doc, snap, r):
 
 
 def check_plan_grams(doc, snap, r):
-    """Every dollar level in the plan must convert to riyals correctly."""
+    """Every dollar level in the plan must convert to riyals correctly.
+
+    Both forms are checked: a single level ("$3,630 - 438 SAR/g") and a range
+    ("$3,400 - $3,450 - 410 - 416 SAR/g"). The upper bound of a range is the
+    number a buyer actually acts on, so it must be verified too.
+    """
     fx = 3.75
     for mk in ((snap.get("local") or {}).get("markets") or []):
         if mk.get("key") == "ksa":
@@ -411,18 +416,63 @@ def check_plan_grams(doc, snap, r):
     sec = _section(doc, "Your plan", 9000)
     if not sec:
         return
-    bad, n = [], 0
-    for m in re.finditer(r"\$([\d,]+)(?:[^<]{0,40}?)(?:&middot;|\(about)\s*([\d,]+)\s*(?:-|SAR)", sec):
-        usd = float(m.group(1).replace(",", ""))
-        sar = float(m.group(2).replace(",", ""))
-        want = usd / 31.1034768 * fx
-        if abs(want - sar) > 1.5:
-            bad.append("$%s -> %s SAR/g, recomputed %.0f" % (m.group(1), m.group(2), want))
-        n += 1
+
+    def conv(u):
+        return u / 31.1034768 * fx
+
+    pairs, bad = [], []
+    # ranges first, so their numbers are not re-read as singles
+    rng = re.compile(r"\$([\d,]+)\s*-\s*\$([\d,]+)[^<]{0,30}?"
+                     r"(?:&middot;|\u00b7)\s*([\d,]+)\s*-\s*([\d,]+)\s*SAR")
+    spans = []
+    for m in rng.finditer(sec):
+        spans.append(m.span())
+        pairs.append((m.group(1), m.group(3)))
+        pairs.append((m.group(2), m.group(4)))
+    single = re.compile(r"\$([\d,]+)[^<$]{0,30}?(?:&middot;|\u00b7|\(about)\s*([\d,]+)\s*SAR")
+    for m in single.finditer(sec):
+        if any(a <= m.start() < b for a, b in spans):
+            continue
+        pairs.append((m.group(1), m.group(2)))
+
+    for u, g in pairs:
+        usd = float(u.replace(",", ""))
+        sar = float(g.replace(",", ""))
+        if abs(conv(usd) - sar) > 1.5:
+            bad.append("$%s shown as %s SAR/g, recomputed %.0f" % (u, g, conv(usd)))
     if bad:
         r.fail("plan currency conversion wrong", "; ".join(bad))
-    elif n:
-        r.ok("plan dollar levels convert correctly to riyals (%d checked)" % n)
+    elif pairs:
+        r.ok("plan dollar levels convert correctly to riyals (%d checked)" % len(pairs))
+    else:
+        r.warn("no plan conversions found to check", "")
+
+
+def check_tag_balance(doc, r):
+    """Block-level tags must balance. The page is assembled by string surgery."""
+    bad = []
+    for tag in ("div", "table", "tr", "nav", "svg", "ul", "select"):
+        o = len(re.findall(r"<%s\b" % tag, doc))
+        c = len(re.findall(r"</%s>" % tag, doc))
+        if o != c:
+            bad.append("%s: %d open, %d close" % (tag, o, c))
+    if bad:
+        r.fail("unbalanced tags", "; ".join(bad))
+    else:
+        r.ok("block tags balance (div, table, tr, nav, svg, ul, select)")
+
+
+def check_mobile(doc, r):
+    """Wide tables must be able to scroll on a phone."""
+    tables = len(re.findall(r"<table\b", doc))
+    wrapped = len(re.findall(r'overflow-x:auto[^"]*"><table', doc))
+    if tables and wrapped < tables:
+        r.fail("tables not scrollable on mobile",
+               "%d of %d wrapped" % (wrapped, tables))
+    elif "display:block;width:auto" in doc:
+        r.fail("mobile rule stacks table cells", "headers would detach")
+    elif tables:
+        r.ok("all %d tables scroll horizontally on a phone" % tables)
 
 
 def check_manual_labelled(doc, snap, r):
@@ -476,6 +526,8 @@ def run(doc, snap):
     r = Report()
     check_placeholders(doc, r)
     check_scripts_balanced(doc, r)
+    check_tag_balance(doc, r)
+    check_mobile(doc, r)
     check_anchors(doc, r)
     check_tables(doc, r)
     check_live_cells(doc, r)

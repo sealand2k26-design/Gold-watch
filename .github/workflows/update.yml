@@ -33,7 +33,10 @@ jobs:
       - name: Install dependencies
         run: pip install --quiet requests flask
 
-      - name: Build the page
+      # build_site.py runs selftest.py on the finished HTML and exits non-zero
+      # if a hard check fails. That failure is deliberate: the step stops here,
+      # nothing is committed, and the previous - correct - page stays live.
+      - name: Build the page (self-test must pass)
         run: python3 build_site.py
 
       - name: Check the alert levels
@@ -45,7 +48,9 @@ jobs:
         run: |
           git config user.name  "gold-bot"
           git config user.email "gold-bot@users.noreply.github.com"
-          git add docs/ alert_state.json
+          # history.jsonl must be committed too, otherwise every run starts
+          # from a clean clone and the price chart can never grow.
+          git add docs/ alert_state.json history.jsonl
           if git diff --staged --quiet; then
             echo "no change this run"
           else

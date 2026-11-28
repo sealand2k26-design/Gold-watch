@@ -1870,6 +1870,29 @@ def _slug(txt):
     return ("s-" + "".join(out).strip("-"))[:40]
 
 
+
+def wrap_tables(doc):
+    """Let wide tables scroll sideways on a phone instead of collapsing.
+
+    The old rule stacked every cell on small screens while leaving the header
+    row alone, which turned a six-column table into six unlabelled lines. A
+    scroller keeps each column next to its heading, which is the only thing
+    that makes a table readable at all.
+    """
+    out, i = [], 0
+    for m in re.finditer(r"<table\b.*?</table>", doc, re.S):
+        before = doc[max(0, m.start() - 140):m.start()]
+        out.append(doc[i:m.start()])
+        if "overflow-x" in before:
+            out.append(m.group(0))
+        else:
+            out.append('<div style="overflow-x:auto;-webkit-overflow-scrolling:touch">'
+                       + m.group(0) + '</div>')
+        i = m.end()
+    out.append(doc[i:])
+    return "".join(out)
+
+
 def add_nav(doc):
     """Give every section an anchor and build a jump menu from the real headings.
 
@@ -2110,7 +2133,8 @@ def render(snap, news):
 <style>
   @media (max-width:600px){
     h1{font-size:24px !important}
-    table td{display:block;width:auto !important}
+    table{font-size:13px !important}
+    table td,table th{padding-left:5px !important;padding-right:5px !important}
   }
 </style>
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
@@ -2259,7 +2283,7 @@ def render(snap, news):
         "wires": feed(news.get("wires", []), 6),
     }
 
-    return add_nav(doc)
+    return add_nav(wrap_tables(doc))
 
 
 def main():

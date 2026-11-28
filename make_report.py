@@ -429,6 +429,22 @@ def live_block(snap):
             elif _mk == "india" and _k == "22k":
                 cal_inr22 = _c
 
+    # The counter rate the owner would actually be charged, taken from the
+    # retailer feed - never the metal value wearing a shop label.
+    _ret = (snap.get("indicators") or {}).get("retail") or {}
+    _srates = _ret.get("rates") or {}
+    _shop_name = _ret.get("name") or "your shop"
+    _shop_ok = bool(_srates.get("24") and _srates.get("22"))
+    _shop24 = format(_srates["24"], ",.2f") if _srates.get("24") else "-"
+    _shop22 = format(_srates["22"], ",.2f") if _srates.get("22") else "-"
+
+    # When the bank market is shut the "live market implies" line must start on
+    # the 24-hour token price, not on Friday's metal value - otherwise a reader
+    # whose JavaScript has not run yet sees a stale figure under a live label.
+    _sess_open = bool(((snap.get("indicators") or {}).get("session") or {}).get("open"))
+    _tok = ((snap.get("indicators") or {}).get("token") or {}).get("price")
+    _lbase = base if (_sess_open or not _tok) else _tok
+
     basis = 0.0
     try:
         _t = list(_get("https://api.kraken.com/0/public/Ticker?pair=PAXGUSD")["result"].values())[0]
@@ -477,18 +493,24 @@ def live_block(snap):
     </div>
     <div style="text-align:right;font-size:12.5px;color:#555;line-height:1.7">
       <div id="lvShopHead" style="display:none;font-size:10px;letter-spacing:1.2px;
-           color:#8a7a3a;font-weight:700">WHAT SHOPS QUOTE TODAY</div>
+           color:#8a7a3a;font-weight:700">SHOP_NAME_JS &mdash; WHAT YOU PAY</div>
       <div id="lvShop" style="display:none;line-height:1.6">
+        <b>SHOP24_JS</b> <span style="color:#777">SAR / gram 24k</span><br>
+        <b>SHOP22_JS</b> <span style="color:#777">SAR / gram 22k</span>
+      </div>
+      <div id="lvMetalHead" style="display:none;font-size:10px;letter-spacing:1.2px;
+           color:#9aa0a6;font-weight:700;margin-top:7px">METAL ONLY, FRIDAY&rsquo;S CLOSE</div>
+      <div id="lvMetal" style="display:none;line-height:1.6">
         <b>PREFILL_SAR</b> <span style="color:#777">SAR / gram 24k</span><br>
         <b>PREFILL_SAR22</b> <span style="color:#777">SAR / gram 22k</span>
       </div>
       <div id="lvLiveHead" style="display:none;font-size:10px;letter-spacing:1.2px;
            color:#2f9e44;font-weight:700;margin-top:7px">LIVE MARKET IMPLIES</div>
-      <div><b id="lvSar">PREFILL_SAR</b> <span style="color:#777">SAR / gram 24k</span></div>
-      <div><b id="lvSar22">PREFILL_SAR22</b> <span style="color:#777">SAR / gram 22k</span></div>
+      <div><b id="lvSar">LIVE24_JS</b> <span style="color:#777">SAR / gram 24k</span></div>
+      <div><b id="lvSar22">LIVE22_JS</b> <span style="color:#777">SAR / gram 22k</span></div>
       <div style="height:6px"></div>
-      <div><b id="lvInr">PREFILL_INR</b> <span style="color:#777">INR / gram 24k</span></div>
-      <div><b id="lvInr22">PREFILL_INR22</b> <span style="color:#777">INR / gram 22k</span></div>
+      <div><b id="lvInr">LIVEINR_JS</b> <span style="color:#777">INR / gram 24k</span></div>
+      <div><b id="lvInr22">LIVEINR22_JS</b> <span style="color:#777">INR / gram 22k</span></div>
       <div style="color:#999;font-size:11px;margin-top:3px" id="lvTime"></div>
       <div style="color:#999;font-size:11px" id="lvVen"></div>
     </div>
@@ -665,8 +687,12 @@ def live_block(snap):
     // genuinely moves. Show that as the live number, and keep the Friday close
     // alongside it, because the Friday close is what a shop will quote today.
     $('lvBadge').textContent = 'LIVE \u00b7 24-HOUR GOLD MARKET';
-    $('lvShopHead').style.display = 'block';
-    $('lvShop').style.display = 'block';
+    if (SHOP_OK_JS){
+      $('lvShopHead').style.display = 'block';
+      $('lvShop').style.display = 'block';
+    }
+    $('lvMetalHead').style.display = 'block';
+    $('lvMetal').style.display = 'block';
     $('lvLiveHead').style.display = 'block';
     $('lvNote').innerHTML = 'The bank market for gold is shut until <b>Sunday 22:00 UTC</b> '
       + '(Monday 01:00 in Saudi Arabia), so every price site - including the ones you would '
@@ -678,6 +704,14 @@ def live_block(snap):
 </script>
 """.replace("CONFIG_JSON", cfg_js)
              .replace("BIDASK", bidask)
+             .replace("LIVE24_JS", format(_lbase / 31.1034768 * sar * cal_sar, ",.2f"))
+             .replace("LIVE22_JS", format(_lbase / 31.1034768 * sar * (22.0 / 24.0) * cal_sar22, ",.2f"))
+             .replace("LIVEINR22_JS", format(_lbase / 31.1034768 * (inr or 0) * (22.0 / 24.0) * cal_inr22, ",.0f"))
+             .replace("LIVEINR_JS", format(_lbase / 31.1034768 * (inr or 0) * cal_inr, ",.0f"))
+             .replace("SHOP_NAME_JS", e(_shop_name.upper()))
+             .replace("SHOP24_JS", _shop24)
+             .replace("SHOP22_JS", _shop22)
+             .replace("SHOP_OK_JS", "true" if _shop_ok else "false")
              .replace("PREFILL_USD", format(base, ",.2f"))
              .replace("PREFILL_SAR22", format(base / 31.1034768 * sar * (22.0 / 24.0) * cal_sar22, ",.2f"))
              .replace("PREFILL_SAR", format(base / 31.1034768 * sar * cal_sar, ",.2f"))

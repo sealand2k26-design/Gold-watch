@@ -223,7 +223,7 @@ def local_block(snap):
 
 
 SOURCE_OF = {
-    "spot":     ("Spot gold (XAU/USD)",        "", "market24"),
+    "spot":     ("Spot gold (XAU/USD)",        "", "spot"),
     "gold":     ("Gold futures (COMEX GC=F)",  "Yahoo Finance", "market"),
     "spotchg":  ("Gold move since midnight",   "Kraken, 24-hour market", "market24"),
     "brent":    ("Brent crude oil",            "Yahoo Finance", "market"),
@@ -255,10 +255,15 @@ def _age_hours(stamp):
     return None
 
 
-def _freshness(kind, hrs):
+def _freshness(kind, hrs, mkt_open=True):
     """Say in plain words why a number carries the timestamp it does."""
     if hrs is None:
         return ("&mdash;", "#999")
+    if kind == "spot" and not mkt_open:
+        # the OTC market is shut: our fetch is recent, the PRICE is Friday's
+        return ("Friday&rsquo;s close", "#9aa0a6")
+    if kind == "spot":
+        return ("live", "#2f9e44")
     if hrs < 2:
         return ("live", "#2f9e44")
     if kind == "market24":
@@ -282,12 +287,13 @@ def sources_block(snap):
     """
     ind = snap.get("indicators") or {}
     loc = snap.get("local") or {}
+    _mkt_open = bool((ind.get("session") or {}).get("open"))
     rows, oldest, oldest_name = [], 0.0, ""
 
     def add(label, val, stamp, src, kind):
         nonlocal oldest, oldest_name
         hrs = _age_hours(stamp)
-        tag, colour = _freshness(kind, hrs)
+        tag, colour = _freshness(kind, hrs, _mkt_open)
         if hrs is not None and kind in ("market24", "market") and hrs > oldest:
             oldest, oldest_name = hrs, label
         rows.append(
@@ -472,6 +478,7 @@ def live_block(snap):
       <div><b id="lvInr">PREFILL_INR</b> <span style="color:#777">INR / gram 24k</span></div>
       <div><b id="lvInr22">PREFILL_INR22</b> <span style="color:#777">INR / gram 22k</span></div>
       <div style="color:#999;font-size:11px;margin-top:3px" id="lvTime"></div>
+      <div style="color:#999;font-size:11px" id="lvVen"></div>
     </div>
   </div>
   <svg id="lvSpark" width="100%" height="34" viewBox="0 0 300 34" preserveAspectRatio="none"
@@ -519,7 +526,7 @@ def live_block(snap):
     }
 
     if (window.lvHooks){ for (var hk = 0; hk < window.lvHooks.length; hk++){
-      try { window.lvHooks[hk](p); } catch(e){} } }
+      try { window.lvHooks[hk](p, {closed: false, spot: p}); } catch(e){} } }
 
     var cells = document.querySelectorAll('[data-lv]');
     for (var i = 0; i < cells.length; i++){
@@ -575,22 +582,36 @@ def live_block(snap):
     return 'Gold trading reopens in ' + h + 'h ' + m + 'm.';
   }
 
+  // Three independent 24-hour venues, median of whatever answers. One venue
+  // going down must never take the page down, and must never move the price.
+  function kr(j){ var t = j.result[Object.keys(j.result)[0]];
+                  return (parseFloat(t.b[0]) + parseFloat(t.a[0])) / 2; }
+  var VENUES = [
+    ['https://api.kraken.com/0/public/Ticker?pair=PAXGUSD', kr],
+    ['https://api.kraken.com/0/public/Ticker?pair=XAUTUSD', kr],
+    ['https://www.okx.com/api/v5/market/ticker?instId=PAXG-USDT',
+     function(j){ return parseFloat(j.data[0].last); }]
+  ];
+
   function pull(){
-    fetch('https://api.kraken.com/0/public/Ticker?pair=PAXGUSD', {cache:'no-store'})
-      .then(function(r){ return r.json(); })
-      .then(function(j){
-        var k = Object.keys(j.result)[0], t = j.result[k];
-        var mid = (parseFloat(t.b[0]) + parseFloat(t.a[0])) / 2;
-        if (!(mid > 100)) return;
-        $('lvDot').style.background = '#2f9e44';
-        if (C.open){
-          if (reanchor && spotNow){ basis = spotNow - mid; reanchor = false; }
-          paint(mid + basis);
-        } else {
-          paintToken(mid);
-        }
-      })
-      .catch(fail);
+    Promise.all(VENUES.map(function(v){
+      return fetch(v[0], {cache:'no-store'})
+        .then(function(r){ return r.json(); })
+        .then(function(j){ var x = v[1](j); return (x > 100 && x < 20000) ? x : null; })
+        .catch(function(){ return null; });
+    })).then(function(vals){
+      var ok = vals.filter(function(x){ return x !== null; }).sort(function(a,b){ return a - b; });
+      if (!ok.length){ fail(); return; }
+      var n = ok.length, mid = n % 2 ? ok[(n - 1) / 2] : (ok[n / 2 - 1] + ok[n / 2]) / 2;
+      $('lvDot').style.background = '#2f9e44';
+      if ($('lvVen')) $('lvVen').textContent = n + ' of 3 venues agreeing';
+      if (C.open){
+        if (reanchor && spotNow){ basis = spotNow - mid; reanchor = false; }
+        paint(mid + basis);
+      } else {
+        paintToken(mid);
+      }
+    }).catch(fail);
   }
   function paintToken(p){
     $('lvPrice').textContent = '$' + f(p, 2);
@@ -606,6 +627,11 @@ def live_block(snap):
       $('lvInr22').textContent = f(p / C.oz * C.inrUnitG * C.inr * C.k22 * (C.calInr22 || 1), 0);
     }
     $('lvTime').textContent = 'updated ' + new Date().toLocaleTimeString();
+    // Fan out to the rest of the page exactly as paint() does, flagging that the
+    // bank market is shut: the headline follows the live token price, while
+    // anything that answers "what would I pay / get" stays on Friday's close.
+    if (window.lvHooks){ for (var hk = 0; hk < window.lvHooks.length; hk++){
+      try { window.lvHooks[hk](p, {closed: true, spot: C.base}); } catch(e){} } }
     if (last !== null && p !== last){
       var c = p > last ? '#2f9e44' : '#d6336c';
       $('lvPrice').style.transition = 'none'; $('lvPrice').style.color = c;
@@ -906,7 +932,10 @@ def position_block(snap, cfg):
   window.lvHooks = window.lvHooks || [];
   function f(n,d){ return n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); }
   var lastP = null;
-  function upd(p){
+  function upd(p, m){
+    // What your gold is worth is what a shop would pay, so when the bank market
+    // is shut this stays on Friday's close rather than the token price.
+    if (m && m.closed) p = m.spot;
     lastP = p;
     var g = parseFloat(document.getElementById('pgGrams').value);
     if (!(g >= 0)) g = 0;
@@ -990,7 +1019,7 @@ def dealer_block(snap):
       + '<div style="margin-top:7px;padding:8px 10px;border-left:3px solid ' + colour
       + ';background:#fff;border-radius:0 5px 5px 0;font-size:13.5px">' + verdict + '</div>';
   }
-  window.lvHooks.push(function(p){ live = p; calc(); });
+  window.lvHooks.push(function(p, m){ live = (m && m.closed) ? m.spot : p; calc(); });
   document.getElementById('dqPrice').addEventListener('input', calc);
   document.getElementById('dqKarat').addEventListener('change', calc);
 })();
@@ -1045,21 +1074,32 @@ def reactive_block(snap, cfg):
   }
 
   var prevLabel = null;
-  window.lvHooks.push(function(p){
+  window.lvHooks.push(function(p, m){
+    m = m || {closed: false, spot: p};
     var hp = $('heroPrice');
     if (hp) hp.textContent = '$' + f(p, 2);
 
-    if (C.open > 0 && $('heroChg')){
+    // The verdict and the plan error are judgements about SPOT. When the bank
+    // market is shut, spot is Friday's close and they must not drift with the
+    // token price - only the headline number moves.
+    var basis = m.closed ? m.spot : p;
+
+    if (m.closed && $('heroChg')){
+      var dd = p - m.spot;
+      $('heroChg').innerHTML = (dd >= 0 ? '\u25b2' : '\u25bc') + ' $' + f(Math.abs(dd), 2)
+        + ' <span style="font-weight:400">vs Friday\u2019s close</span>';
+      $('heroChg').style.color = dd >= 0 ? '#2f9e44' : '#d6336c';
+    } else if (C.open > 0 && $('heroChg')){
       var pc = (p / C.open - 1) * 100;
       $('heroChg').textContent = (pc >= 0 ? '+' : '') + f(pc,2) + '% since midnight';
       $('heroChg').style.color = pc >= 0 ? '#2f9e44' : '#d6336c';
     }
     if (C.exp > 0 && $('heroErr')){
-      var er = (p / C.exp - 1) * 100;
+      var er = (basis / C.exp - 1) * 100;
       $('heroErr').textContent = (er >= 0 ? '+' : '') + f(er,2) + '%';
     }
 
-    var d = decide(p);
+    var d = decide(basis);
     if ($('actLabel')){
       $('actLabel').textContent = d.l; $('actLabel').style.color = d.c;
       $('actText').textContent  = d.t;
@@ -1103,6 +1143,14 @@ def render(snap, news):
     else:
         chg_txt, chg_val = "-", 0
     asof_txt = (spot_i.get("asof") or gold.get("asof") or "-").replace("T", " ").replace("Z", " UTC")
+    _sess = (ind.get("session") or {})
+    _mkt_open = bool(_sess.get("open"))
+    if _mkt_open:
+        stamp_txt = "market timestamp " + asof_txt
+    else:
+        # the market has not printed since Friday - do not imply otherwise
+        stamp_txt = ("spot last traded Fri 22:00 UTC &middot; "
+                     "page refreshed " + asof_txt)
     act = plain["action"]
     acol = C.get(act.get("tone"), "#666")
     now = datetime.now(timezone.utc)
@@ -1254,12 +1302,12 @@ def render(snap, news):
 
   <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:12px;margin-bottom:24px">
     <div>
-      <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1.5px">Gold, per ounce</div>
+      <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1.5px">%(herolabel)s</div>
       <div id="heroPrice" style="font-size:42px;font-weight:800;color:#c9a227;line-height:1.1">%(price)s</div>
       <div id="heroChg" style="color:%(chgcol)s;font-weight:700;font-size:14px">%(chg)s</div>
     </div>
     <div style="text-align:right;color:#777;font-size:12.5px">
-      market timestamp %(asof)s<br>
+      %(stamp)s<br>
       plan expected %(exp)s &middot; off by <b id="heroErr">%(err)s</b>
     </div>
   </div>
@@ -1324,6 +1372,9 @@ def render(snap, news):
         "chg": chg_txt,
         "chgcol": "#2f9e44" if chg_val >= 0 else "#d6336c",
         "asof": e(asof_txt),
+        "stamp": stamp_txt,
+        "herolabel": ("Gold, per ounce" if _mkt_open else
+                      "Gold, per ounce &middot; 24-hour market"),
         "exp": money(fc.get("expected_today")),
         "err": err_txt,
         "acol": acol,

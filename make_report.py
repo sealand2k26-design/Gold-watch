@@ -57,8 +57,12 @@ def load_cfg():
         return {}
 
 
-def plan_block(price):
-    """Render the user's own buying plan, measured against today's price."""
+def plan_block(price, basis_label="Today's price"):
+    """Render the user's own buying plan, measured against today's price.
+
+    `basis_label` names the number being compared, so the sentence can never
+    be read against the headline figure when the two are different things.
+    """
     cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
     try:
         with open(cfg_path, encoding="utf-8") as fh:
@@ -79,8 +83,9 @@ def plan_block(price):
                 diff = float(price) - float(t["price"])
                 updown = "above" if diff >= 0 else "below"
                 dist = ('<div style="font-size:12.5px;color:%s;margin-top:4px">'
-                        "Today's price is %s %s what you paid.</div>"
-                        % (C["bull"] if diff >= 0 else C["bear"], money(abs(diff)), updown))
+                        "%s is %s %s what you paid.</div>"
+                        % (C["bull"] if diff >= 0 else C["bear"],
+                           basis_label, money(abs(diff)), updown))
         else:
             lo, hi = t.get("trigger_low"), t.get("trigger_high")
             if lo and hi:
@@ -444,6 +449,15 @@ def live_block(snap):
     _sess_open = bool(((snap.get("indicators") or {}).get("session") or {}).get("open"))
     _tok = ((snap.get("indicators") or {}).get("token") or {}).get("price")
     _lbase = base if (_sess_open or not _tok) else _tok
+    if _sess_open:
+        _lvchg = '<span style="color:#888">connecting to the live feed&hellip;</span>'
+    else:
+        _dd = _lbase - base
+        _lvchg = ('<span style="color:%s;font-weight:700">%s $%s</span> '
+                  '<span style="color:#888">vs Friday&rsquo;s close of $%s</span>'
+                  % ("#2f9e44" if _dd >= 0 else "#d6336c",
+                     "&#9650;" if _dd >= 0 else "&#9660;",
+                     format(abs(_dd), ",.2f"), format(base, ",.2f")))
 
     basis = 0.0
     try:
@@ -485,26 +499,26 @@ def live_block(snap):
     <div>
       <div style="font-size:10.5px;letter-spacing:1.8px;color:#8a7a3a;font-weight:700">
         <span id="lvDot" style="display:inline-block;width:7px;height:7px;border-radius:50%;
-              background:#2f9e44;margin-right:6px"></span><span id="lvBadge">LIVE NOW</span>
+              background:#2f9e44;margin-right:6px"></span><span id="lvBadge">BADGETXT_JS</span>
       </div>
       <div style="font-size:30px;font-weight:800;color:#1a1a1a;line-height:1.15;
-           font-family:ui-monospace,Menlo,monospace" id="lvPrice">$PREFILL_USD</div>
-      <div style="font-size:12.5px;margin-top:2px" id="lvChg"><span style="color:#888">connecting to the live feed&hellip;</span></div>
+           font-family:ui-monospace,Menlo,monospace" id="lvPrice">$LVPRICE_JS</div>
+      <div style="font-size:12.5px;margin-top:2px" id="lvChg">LVCHG_JS</div>
     </div>
     <div style="text-align:right;font-size:12.5px;color:#555;line-height:1.7">
-      <div id="lvShopHead" style="display:none;font-size:10px;letter-spacing:1.2px;
+      <div id="lvShopHead" style="display:SHOWSHOP_JS;font-size:10px;letter-spacing:1.2px;
            color:#8a7a3a;font-weight:700">SHOP_NAME_JS &mdash; WHAT YOU PAY</div>
-      <div id="lvShop" style="display:none;line-height:1.6">
+      <div id="lvShop" style="display:SHOWSHOP_JS;line-height:1.6">
         <b>SHOP24_JS</b> <span style="color:#777">SAR / gram 24k</span><br>
         <b>SHOP22_JS</b> <span style="color:#777">SAR / gram 22k</span>
       </div>
-      <div id="lvMetalHead" style="display:none;font-size:10px;letter-spacing:1.2px;
+      <div id="lvMetalHead" style="display:SHOWCLOSED_JS;font-size:10px;letter-spacing:1.2px;
            color:#9aa0a6;font-weight:700;margin-top:7px">METAL ONLY, FRIDAY&rsquo;S CLOSE</div>
-      <div id="lvMetal" style="display:none;line-height:1.6">
+      <div id="lvMetal" style="display:SHOWCLOSED_JS;line-height:1.6">
         <b>PREFILL_SAR</b> <span style="color:#777">SAR / gram 24k</span><br>
         <b>PREFILL_SAR22</b> <span style="color:#777">SAR / gram 22k</span>
       </div>
-      <div id="lvLiveHead" style="display:none;font-size:10px;letter-spacing:1.2px;
+      <div id="lvLiveHead" style="display:SHOWCLOSED_JS;font-size:10px;letter-spacing:1.2px;
            color:#2f9e44;font-weight:700;margin-top:7px">LIVE MARKET IMPLIES</div>
       <div><b id="lvSar">LIVE24_JS</b> <span style="color:#777">SAR / gram 24k</span></div>
       <div><b id="lvSar22">LIVE22_JS</b> <span style="color:#777">SAR / gram 22k</span></div>
@@ -686,14 +700,7 @@ def live_block(snap):
     // The bank market is shut, but tokenised gold trades around the clock and
     // genuinely moves. Show that as the live number, and keep the Friday close
     // alongside it, because the Friday close is what a shop will quote today.
-    $('lvBadge').textContent = 'LIVE \u00b7 24-HOUR GOLD MARKET';
-    if (SHOP_OK_JS){
-      $('lvShopHead').style.display = 'block';
-      $('lvShop').style.display = 'block';
-    }
-    $('lvMetalHead').style.display = 'block';
-    $('lvMetal').style.display = 'block';
-    $('lvLiveHead').style.display = 'block';
+    // the server already rendered these correctly; nothing to toggle here
     $('lvNote').innerHTML = 'The bank market for gold is shut until <b>Sunday 22:00 UTC</b> '
       + '(Monday 01:00 in Saudi Arabia), so every price site - including the ones you would '
       + 'find by searching - is frozen on Friday\u2019s close. The number above is the gold '
@@ -704,6 +711,12 @@ def live_block(snap):
 </script>
 """.replace("CONFIG_JSON", cfg_js)
              .replace("BIDASK", bidask)
+             .replace("BADGETXT_JS", "LIVE NOW" if _sess_open
+                      else "LIVE &middot; 24-HOUR GOLD MARKET")
+             .replace("LVPRICE_JS", format(_lbase, ",.2f"))
+             .replace("LVCHG_JS", _lvchg)
+             .replace("SHOWSHOP_JS", "block" if (_shop_ok and not _sess_open) else "none")
+             .replace("SHOWCLOSED_JS", "none" if _sess_open else "block")
              .replace("LIVE24_JS", format(_lbase / 31.1034768 * sar * cal_sar, ",.2f"))
              .replace("LIVE22_JS", format(_lbase / 31.1034768 * sar * (22.0 / 24.0) * cal_sar22, ",.2f"))
              .replace("LIVEINR22_JS", format(_lbase / 31.1034768 * (inr or 0) * (22.0 / 24.0) * cal_inr22, ",.0f"))
@@ -1271,6 +1284,18 @@ def render(snap, news):
     asof_txt = (spot_i.get("asof") or gold.get("asof") or "-").replace("T", " ").replace("Z", " UTC")
     _sess = (ind.get("session") or {})
     _mkt_open = bool(_sess.get("open"))
+
+    # With the bank market shut, the only honest headline is the 24-hour token
+    # market. Render it server-side too, so the page is already correct for a
+    # reader whose JavaScript has not run - or never runs.
+    spot_close = headline
+    _tokp = (ind.get("token") or {}).get("price")
+    if (not _mkt_open) and _tokp:
+        headline = _tokp
+        _d = _tokp - (spot_close or _tokp)
+        chg_txt = "%s $%s vs Friday\u2019s close" % (
+            "\u25b2" if _d >= 0 else "\u25bc", format(abs(_d), ",.2f"))
+        chg_val = _d
     if _mkt_open:
         stamp_txt = "market timestamp " + asof_txt
     else:
@@ -1392,7 +1417,14 @@ def render(snap, news):
         )
     path_rows = "".join(pr)
 
-    err = fc.get("error_pct")
+    # The plan was written against SPOT, so the error must be measured against
+    # spot. The stored figure is based on the futures price, which sits about
+    # $15 higher - that is what made the static page and the live page disagree.
+    _exp_today = fc.get("expected_today")
+    if _exp_today and (spot_close or headline):
+        err = ((spot_close or headline) / _exp_today - 1) * 100
+    else:
+        err = fc.get("error_pct")
     err_txt = ("%+.2f%%" % err) if isinstance(err, (int, float)) else "-"
 
     doc = """<!doctype html>
@@ -1424,7 +1456,7 @@ def render(snap, news):
     </div>
     <h1 style="margin:6px 0 4px;font-size:30px;letter-spacing:-.5px">Is it time to buy?</h1>
     <div style="color:#777;font-size:13px">
-      Last checked <b>%(stamp)s</b>.
+      Last checked <b>%(asof)s</b>
     </div>
   </div>
 
@@ -1511,7 +1543,10 @@ def render(snap, news):
         "alabel": e(act.get("label", "")),
         "atext": e(act.get("text", "")),
         "live": live_block(snap),
-        "plan": plan_block(headline),
+        "plan": plan_block(
+            spot_close or headline,
+            "Today's price" if _mkt_open
+            else ("Friday&rsquo;s close (%s)" % money(spot_close or headline))),
         "local": local_block(snap),
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),

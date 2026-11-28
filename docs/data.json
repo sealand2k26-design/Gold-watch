@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-28 19:11:38 UTC",
+ "generated": "2026-11-28 19:16:48 UTC",
  "indicators": {
   "brent": {
    "asof": "2026-11-27 19:44 UTC",
@@ -234,7 +234,7 @@
    "value": 3.88
   },
   "fxlive": {
-   "asof": "2026-11-28T19:11:32Z",
+   "asof": "2026-11-28T19:16:45Z",
    "inr": 92.9761,
    "n_ok": 3,
    "n_tried": 3,
@@ -488,7 +488,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-28T19:11:34Z",
+    "asof": "2026-11-28T19:16:47Z",
     "each": [
      {
       "rows": {
@@ -521,7 +521,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-28T19:11:34Z",
+    "asof": "2026-11-28T19:16:47Z",
     "each": [
      {
       "rows": {
@@ -575,8 +575,28 @@
    "prev": 2.79,
    "value": 2.73
   },
+  "retail": {
+   "asof": "2026-11-28T19:16:46Z",
+   "cities": "Dammam, Khobar, Jubail, Hofuf",
+   "name": "Sona Gold & Diamonds",
+   "premium_pct": {
+    "18": 2.3,
+    "21": 2.47,
+    "22": 2.27,
+    "24": 4.64
+   },
+   "rates": {
+    "18": 338.0,
+    "21": 395.0,
+    "22": 413.0,
+    "24": 461.0
+   },
+   "silver": 10.0,
+   "their_stamp": "28-11-26",
+   "url": "https://sonagoldanddiamonds.com/"
+  },
   "session": {
-   "asof": "2026-11-28T19:11:32Z",
+   "asof": "2026-11-28T19:16:45Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -592,7 +612,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-28T19:11:32Z",
+   "asof": "2026-11-28T19:16:45Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -621,21 +641,21 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-28T19:11:32Z",
-   "change_pct": -0.21
+   "asof": "2026-11-28T19:16:45Z",
+   "change_pct": -0.22
   },
   "token": {
-   "asof": "2026-11-28T19:11:32Z",
+   "asof": "2026-11-28T19:16:45Z",
    "n_ok": 3,
-   "price": 3642.92,
+   "price": 3642.98,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3642.92
+     "price": 3642.98
     },
     {
      "name": "Kraken XAUT",
-     "price": 3642.6
+     "price": 3642.55
     },
     {
      "name": "OKX PAXG",
@@ -666,7 +686,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-28T19:11:32Z",
+   "inr_asof": "2026-11-28T19:16:45Z",
    "usdinr": 92.9761,
    "usdsar": 3.75,
    "usdsar_market": 3.7512

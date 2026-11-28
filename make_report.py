@@ -344,6 +344,13 @@ def sources_block(snap):
             add(mlabel, format(k["value"], ",.2f"), blk.get("asof"),
                 ", ".join(blk.get("sources") or []) or "local price sites", "market24")
 
+    ret = ind.get("retail") or {}
+    if (ret.get("rates") or {}).get("22"):
+        add("Shop counter rate, 22k", format(ret["rates"]["22"], ",.2f"),
+            ret.get("asof"),
+            "%s (%s)" % (ret.get("name", "local retailer"), ret.get("their_stamp") or "dated"),
+            "market24")
+
     if not rows:
         return ""
 
@@ -962,6 +969,66 @@ def position_block(snap, cfg):
                 .replace("FX_JS", repr(float(fx))))
 
 
+def retail_block(snap):
+    """What a real Eastern Province counter is charging today.
+
+    Benchmark sites publish the metal value. A shop charges metal plus making.
+    This is the gap, per karat, from a retailer the owner actually uses.
+    """
+    r = (snap.get("indicators") or {}).get("retail") or {}
+    rates = r.get("rates") or {}
+    if not rates:
+        return ""
+    prem = r.get("premium_pct") or {}
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+
+    rows = []
+    for k in ("24", "22", "21", "18"):
+        if k not in rates:
+            continue
+        metal = (spot / 31.1034768 * 3.75 * (int(k) / 24.0)) if spot else None
+        p = prem.get(k)
+        col = "#2f9e44" if (p is not None and p <= 3) else (
+            "#e8a33d" if (p is not None and p <= 6) else "#d6336c")
+        rows.append(
+            '<tr>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee"><b>%sk</b></td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-family:ui-monospace,Menlo,monospace;font-weight:700">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-family:ui-monospace,Menlo,monospace;color:#777">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;text-align:right;'
+            'font-weight:700;color:%s">%s</td>'
+            '</tr>' % (
+                k, format(rates[k], ",.2f"),
+                format(metal, ",.2f") if metal else "-",
+                col, ("%+.2f%%" % p) if p is not None else "-"))
+
+    stamp = r.get("their_stamp")
+    sil = r.get("silver")
+    return (
+        '<h2 style="font-size:19px;margin:26px 0 4px">What your shop is charging today</h2>'
+        '<div style="color:#777;font-size:12.5px;margin-bottom:10px">'
+        '<a href="%s" style="color:#1a1a1a">%s</a> &mdash; %s. Read straight off their '
+        'counter rate, not estimated. Their own stamp: <b>%s</b>.</div>'
+        '<table style="width:100%%;border-collapse:collapse;font-size:13px">'
+        '<tr style="text-align:left;color:#888;font-size:11px;text-transform:uppercase;'
+        'letter-spacing:.5px">'
+        '<th style="padding:4px 8px">Karat</th>'
+        '<th style="padding:4px 8px;text-align:right">Shop, SAR/g</th>'
+        '<th style="padding:4px 8px;text-align:right">Metal value</th>'
+        '<th style="padding:4px 8px;text-align:right">Making charge</th></tr>'
+        '%s</table>'
+        '<div style="color:#777;font-size:12px;margin-top:8px;line-height:1.6">'
+        'The last column is what you pay <i>above</i> the gold itself. Under 3%% is good '
+        'for the Gulf; 24k carries a wider margin here than 22k, so if you are buying to '
+        '<b>invest</b> rather than to wear, ask for the price on a <b>999 bar or coin</b> '
+        '&mdash; that is usually quoted closer to the metal than the 24k counter rate.%s</div>'
+        % (r.get("url", "#"), r.get("name", "Local retailer"),
+           r.get("cities", ""), stamp or "not shown", "".join(rows),
+           (' Their 925 silver is %s SAR/g.' % format(sil, ",.2f")) if sil else ""))
+
+
 def dealer_block(snap):
     """Check a shop's quote against the live benchmark, standing in the shop.
 
@@ -993,6 +1060,7 @@ def dealer_block(snap):
 <script>
 (function(){
   var oz = 31.1034768, fx = FX_JS, live = null;
+  var SHOP = SHOP_JS;   // today's counter rate per karat at the owner's retailer
   window.lvHooks = window.lvHooks || [];
   function f(n,d){ return n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); }
   function calc(){
@@ -1000,7 +1068,14 @@ def dealer_block(snap):
     var q = parseFloat(document.getElementById('dqPrice').value);
     var k = parseFloat(document.getElementById('dqKarat').value);
     if (!live){ out.innerHTML = '<span style="color:#888">waiting for the live price&hellip;</span>'; return; }
-    if (!(q > 0)){ out.innerHTML = '<span style="color:#888">Enter a price to check it.</span>'; return; }
+    if (!(q > 0)){
+      var hint = SHOP[String(k)];
+      out.innerHTML = hint
+        ? '<span style="color:#888">Enter a price to check it. For reference your shop is '
+          + 'asking <b>' + f(hint, 2) + '</b> SAR/g for ' + k + 'k today.</span>'
+        : '<span style="color:#888">Enter a price to check it.</span>';
+      return;
+    }
     var bench = live / oz * fx * (k / 24);
     var prem = (q / bench - 1) * 100;
     var verdict, colour;
@@ -1025,7 +1100,9 @@ def dealer_block(snap):
 })();
 </script>
 """
-    return html.replace("FX_JS", repr(float(fx)))
+    shop = ((snap.get("indicators") or {}).get("retail") or {}).get("rates") or {}
+    return (html.replace("FX_JS", repr(float(fx)))
+                .replace("SHOP_JS", json.dumps(shop)))
 
 
 def reactive_block(snap, cfg):
@@ -1349,6 +1426,8 @@ def render(snap, news):
 
   %(position)s
 
+  %(retail)s
+
   %(dealer)s
 
   %(accuracy)s
@@ -1386,6 +1465,7 @@ def render(snap, news):
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),
         "position": position_block(snap, load_cfg()),
+        "retail": retail_block(snap),
         "dealer": dealer_block(snap),
         "accuracy": accuracy_block(snap),
         "sources": sources_block(snap),

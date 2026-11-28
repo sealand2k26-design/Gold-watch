@@ -1063,6 +1063,82 @@ def token_gold():
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+def sona_rates():
+    """Sona Gold & Diamonds - a real Eastern Province retailer, scraped live.
+
+    Branches in Dammam, Khobar, Jubail and Hofuf. They publish a dated counter
+    rate per karat, which is what you would actually be charged - benchmark
+    sites publish the metal value, which is not the same thing. Every figure is
+    sanity-checked against live spot before it is allowed on the page.
+    """
+    # Their CDN will occasionally throttle a burst; one quiet retry is enough.
+    r = None
+    for attempt in (0, 1):
+        try:
+            r = session("browser").get("https://sonagoldanddiamonds.com/",
+                                       timeout=(6, 12))
+            if r.status_code == 200:
+                break
+        except Exception:                                  # noqa: BLE001
+            r = None
+        if attempt == 0:
+            time.sleep(1.5)
+    if r is None or r.status_code != 200:
+        raise ValueError("Sona: HTTP %s" % (r.status_code if r is not None else "no response"))
+    t = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", r.text, flags=re.S | re.I)
+    t = html_mod.unescape(re.sub(r"<[^>]+>", " ", t))
+    t = re.sub(r"\s+", " ", t)
+
+    out = {}
+    for k in (24, 22, 21, 18):
+        m = re.search(r"%dk?\s*Gold\s*([\d,]+(?:\.\d+)?)\s*(?:SAR\s*)?/\s*(?:g|gm)" % k,
+                      t, re.I)
+        if m:
+            try:
+                out[str(k)] = float(m.group(1).replace(",", ""))
+            except ValueError:
+                pass
+    if not out:
+        raise ValueError("Sona: no karat rows parsed")
+
+    # Their own publication stamp, e.g. "Last updated on 28-11-26"
+    stamp = None
+    ms = re.search(r"Last updated on\s*([\d]{1,2}-[\d]{1,2}-[\d]{2,4})", t, re.I)
+    if ms:
+        stamp = ms.group(1)
+
+    sil = None
+    msv = re.search(r"925\s*Silver\s*([\d,]+(?:\.\d+)?)\s*(?:SAR\s*)?/\s*(?:g|gm)", t, re.I)
+    if msv:
+        try:
+            sil = float(msv.group(1).replace(",", ""))
+        except ValueError:
+            sil = None
+
+    # Refuse anything that is not plausibly a retail gold price in SAR/gram.
+    try:
+        spot = (cached("spot", spot_gold) or {}).get("price")
+    except Exception:                                      # noqa: BLE001
+        spot = None
+    prem = {}
+    if spot:
+        for k, v in list(out.items()):
+            metal = spot / TROY_OZ_G * 3.75 * (int(k) / 24.0)
+            ratio = v / metal if metal else 0
+            if not (0.85 < ratio < 1.80):
+                out.pop(k, None)
+                continue
+            prem[k] = round((ratio - 1) * 100, 2)
+    if not out:
+        raise ValueError("Sona: every row failed the sanity check")
+
+    return {"rates": out, "premium_pct": prem, "silver": sil,
+            "their_stamp": stamp, "name": "Sona Gold & Diamonds",
+            "cities": "Dammam, Khobar, Jubail, Hofuf",
+            "url": "https://sonagoldanddiamonds.com/",
+            "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
 def market_state():
     """Is the spot gold market trading right now?
 
@@ -1294,6 +1370,7 @@ def build_snapshot():
         "spotchg": lambda: cached("spotchg", spot_change),
         "session": lambda: market_state(),
         "token":   lambda: cached("token", token_gold),
+        "retail":  lambda: cached("retail", sona_rates),
         "published": lambda: cached("published", published_rates),
     }
     with ThreadPoolExecutor(max_workers=8) as pool:

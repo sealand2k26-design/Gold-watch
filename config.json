@@ -44,7 +44,15 @@
         "gold": 4400,
         "label": "Target"
       }
-    ]
+    ],
+    "priors": {
+      "_note": "My considered starting view before today's live data. The engine nudges these with live signals to produce the posterior the page shows. Change a number here and the whole page moves with it.",
+      "asof": "2026-11-29",
+      "A": 18.0,
+      "B": 30.0,
+      "C": 45.0,
+      "D": 7.0
+    }
   },
   "thresholds": {
     "brent_bear": 110,

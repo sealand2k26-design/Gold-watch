@@ -115,32 +115,36 @@ def entry_summary(price, fx=3.75):
            format(chase, ",.0f"), format(stop, ",.0f")))
 
 
-def outlook_block(spot):
-    """Render the dated call, the bank consensus and the falsifiers."""
+def outlook_block(spot, posterior, priors, scen_defs):
+    """Render the dated call against the ONE set of scenario weights.
+
+    This block carries no probabilities of its own. It shows my starting
+    view (the prior, from config) beside what the engine makes of it after
+    today's data (the posterior), for the same four scenarios the rest of
+    the page uses. Two sets of numbers for one judgement is how the page
+    came to claim a 58% most-likely path in one section and 30% in another.
+    """
     try:
         import outlook as _o
     except Exception:
         return ""
     import datetime as _dt
     try:
-        age = (_dt.date.today()
-               - _dt.date.fromisoformat(_o.CALL_DATE)).days
+        age = (_dt.date.today() - _dt.date.fromisoformat(_o.CALL_DATE)).days
     except Exception:
         age = 0
-    stale = age > _o.CALL_STALE_DAYS
+    posterior = posterior or {}
+    priors = priors or {}
 
     rows = ""
     for per, lo, hi, mid, why in _o.PATH:
         arrow = ""
         if spot:
             pct = (mid - spot) / spot * 100.0
-            # A rounded "-0%" reads as a fall. Anything inside half a
-            # percent is not a forecast of direction at all - say so.
             if abs(pct) < 0.5:
                 arrow = "about where it is now"
             else:
-                arrow = ("&#9650;" if pct > 0 else "&#9660;") + " "
-                arrow += "%+.0f%%" % pct
+                arrow = ("&#9650;" if pct > 0 else "&#9660;") + " %+.0f%%" % pct
         rows += (
             '<tr><td style="padding:7px 8px;border-bottom:1px solid #eee;'
             'font-weight:600;white-space:nowrap">%s</td>'
@@ -157,21 +161,69 @@ def outlook_block(spot):
                format(mid, ",.0f"), arrow, e(why)))
 
     scen = ""
-    for pct, name, colour, body in _o.SCENARIOS:
+    for k in sorted(posterior, key=lambda x: -posterior[x]):
+        d = (scen_defs or {}).get(k) or {}
+        colour = d.get("colour", "#777")
+        now = posterior.get(k)
+        was = priors.get(k)
+        move = ""
+        if was is not None and now is not None:
+            diff = now - was
+            if abs(diff) >= 0.5:
+                move = ('<span style="font-size:11.5px;color:#777"> '
+                        '(my starting view %s%%, today&rsquo;s data moved it '
+                        '%s%.1f)</span>'
+                        % (format(was, ".0f"), "+" if diff > 0 else "&minus;",
+                           abs(diff)))
+            else:
+                move = ('<span style="font-size:11.5px;color:#777"> '
+                        '(unchanged from my starting view)</span>')
         scen += (
-            '<div style="border-left:4px solid %s;background:#fcfcfa;'
-            'border:1px solid #e8e8e8;border-left:4px solid %s;'
+            '<div style="border:1px solid #e8e8e8;border-left:4px solid %s;'
             'border-radius:7px;padding:11px 14px;margin-bottom:9px">'
             '<div style="font-weight:700;font-size:14.5px;margin-bottom:3px">'
-            '<span style="color:%s">%d%%</span> &nbsp;%s</div>'
+            '<span style="color:%s">%s%%</span> &nbsp;%s%s</div>'
+            '<div style="font-size:12px;color:#777;margin-bottom:4px">%s</div>'
             '<div style="font-size:13px;color:#555;line-height:1.55">%s</div>'
-            '</div>' % (colour, colour, colour, pct, e(name), e(body)))
+            '</div>'
+            % (colour, colour,
+               format(now, ".0f") if now is not None else "?",
+               e(d.get("name", k)), move, e(d.get("gold", "")),
+               e(_o.NARRATIVE.get(k, ""))))
+
+    # What my own scenario weights imply for end-2027, so the headline
+    # number in the table above cannot drift away from the probabilities
+    # the rest of the page is using.
+    implied = None
+    num = den = 0.0
+    for k, p in posterior.items():
+        tgt = ((scen_defs or {}).get(k) or {}).get("end2027")
+        if tgt:
+            num += (p / 100.0) * tgt
+            den += p / 100.0
+    if den > 0:
+        implied = num / den
+    mine = [m for _p, _l, _h, m, _w in _o.PATH][-1]
+    implied_html = ""
+    if implied:
+        gap = mine - implied
+        implied_html = (
+            '<div style="border:1px solid #e3e3e3;border-radius:7px;'
+            'padding:10px 13px;margin:0 0 16px;background:#fbfbf8;'
+            'font-size:13px;color:#555;line-height:1.55">'
+            '<b>Cross-check.</b> Weighting the four scenarios above by the '
+            'probabilities the page is actually using gives <b>$%s</b> for '
+            'end-2027. My own number is <b>$%s</b>, which is %s. The gap is '
+            'deliberate: the credit scenario reaches its target late and '
+            'violently, and I would rather be early and wrong about the '
+            'size than late and wrong about the direction.</div>'
+            % (format(implied, ",.0f"), format(mine, ",.0f"),
+               ("$%s lower" % format(abs(gap), ",.0f")) if gap < 0
+               else ("$%s higher" % format(abs(gap), ",.0f"))))
 
     cons = ""
     for who, px, note in _o.CONSENSUS:
-        gap = ""
-        if spot:
-            gap = "%+.0f%%" % ((px - spot) / spot * 100.0)
+        gap = "%+.0f%%" % ((px - spot) / spot * 100.0) if spot else ""
         cons += (
             '<tr><td style="padding:5px 8px;border-bottom:1px solid #f0f0f0">'
             '%s</td>'
@@ -187,13 +239,12 @@ def outlook_block(spot):
 
     trig = ""
     for what, then, colour in _o.TRIGGERS:
-        trig += (
-            '<li style="margin-bottom:9px"><b style="color:%s">%s</b><br>'
-            '<span style="color:#555">%s</span></li>'
-            % (colour, e(what), e(then)))
+        trig += ('<li style="margin-bottom:9px"><b style="color:%s">%s</b><br>'
+                 '<span style="color:#555">%s</span></li>'
+                 % (colour, e(what), e(then)))
 
     warn = ""
-    if stale:
+    if age > _o.CALL_STALE_DAYS:
         warn = ('<div style="background:#fff4e5;border:1px solid #e8c9a0;'
                 'border-radius:6px;padding:8px 11px;margin-bottom:10px;'
                 'font-size:12.5px;color:#9a6b2f">This call is %d days old '
@@ -204,8 +255,9 @@ def outlook_block(spot):
         '<h2 style="font-size:19px;margin:0 0 4px">What I think happens next</h2>'
         '<div style="color:#777;font-size:12.5px;margin-bottom:10px">'
         'My own call, written down on %s so it can be marked wrong later. '
-        'This is a judgement, not a measurement &mdash; everything above '
-        'this section is data, this part is opinion.</div>'
+        'The percentages are the same ones the rest of the page uses: my '
+        'starting view after the engine applies the latest readings. The words are '
+        'opinion; everything above this section is measurement.</div>'
         '%s'
         '<table style="width:100%%;border-collapse:collapse;margin-bottom:16px;'
         'font-size:13.5px">'
@@ -216,19 +268,20 @@ def outlook_block(spot):
         '<td style="padding:0 8px 5px">Why</td></tr>%s</table>'
         '<div style="font-size:13px;font-weight:700;margin:0 0 7px">'
         'How it could play out</div>%s'
+        '%s'
         '<div style="font-size:13px;font-weight:700;margin:16px 0 7px">'
         'What the big banks expect by the end of 2027</div>'
         '<div style="overflow-x:auto"><table style="width:100%%;'
         'border-collapse:collapse;font-size:13px;min-width:430px">%s</table></div>'
         '<div style="font-size:12px;color:#777;margin:7px 0 0">Gathered '
         '27&ndash;29 November 2026. Every one of them is above today&rsquo;s '
-        'price; the lowest is RBC at $4,225. My own number is deliberately '
-        'below the median of this list.</div>'
+        'price; the lowest is RBC at $4,225. My own end-2027 number is '
+        'deliberately below the median of this list.</div>'
         '<div style="font-size:13px;font-weight:700;margin:18px 0 7px">'
         'What would prove this wrong</div>'
         '<ul style="padding-left:19px;margin:0 0 30px;font-size:13.5px;'
         'line-height:1.5">%s</ul>'
-        % (e(_o.CALL_DATE), warn, rows, scen, cons, trig))
+        % (e(_o.CALL_DATE), warn, rows, scen, implied_html, cons, trig))
 
 
 def plan_block(price, basis_label="Today's price", fx=3.75,
@@ -2775,7 +2828,8 @@ def render(snap, news):
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),
         "outlook": outlook_block(
-            ((snap.get("indicators") or {}).get("spot") or {}).get("price")),
+            ((snap.get("indicators") or {}).get("spot") or {}).get("price"),
+            snap.get("posterior"), snap.get("priors"), snap.get("scenarios")),
         "missing": missing_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),

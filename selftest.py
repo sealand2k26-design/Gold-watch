@@ -301,6 +301,8 @@ def check_breakeven_math(doc, snap, r):
     be = _section(doc, "If you sold it straight back", 6000)
     spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
     if not be or not spot:
+        r.warn("skipped: no break-even table to check",
+               "needs both the shop rates and a spot price")
         return
     rows = re.findall(r"<tr>(.*?)</tr>", be, re.S)
     checked = 0
@@ -653,6 +655,61 @@ CORE_SOURCES = (
 )
 
 
+def check_evidence_not_double_counted(doc, snap, r):
+    """One story measured three ways must not count as three stories.
+
+    Oracle's share-price collapse, Oracle's CDS and the Nasdaq drawdown all
+    describe stress in AI credit. Summed as independent evidence they drove
+    the credit scenario from a 30% prior to 59%, with most of the update
+    coming from Oracle counted twice. The engine now takes the strongest
+    single reading inside a family.
+
+    This recomputes the posterior here, independently, and insists the
+    published one matches. A loose "did it move too far" threshold let the
+    bug straight back through when it was tried, so this reimplements the
+    arithmetic instead of guessing at a limit.
+    """
+    import math
+    sigs = snap.get("signals") or []
+    post = snap.get("posterior") or {}
+    priors = snap.get("priors") or {}
+    if not (sigs and post and priors):
+        r.warn("not enough engine output to recheck the posterior", "")
+        return
+    family = {"orcl": "ai_credit", "oracle_cds": "ai_credit",
+              "ndx": "ai_credit", "core_pce": "inflation",
+              "brent": "inflation", "real10": "rates", "dgs30": "rates",
+              "dxy": "rates"}
+    grouped = {}
+    for s in sigs:
+        fam = family.get(s.get("key"), "solo:%s" % s.get("key"))
+        for k, v in (s.get("weights") or {}).items():
+            cur = grouped.setdefault(fam, {}).get(k)
+            if cur is None or abs(v) > abs(cur):
+                grouped[fam][k] = v
+    tot = sum(priors.values()) or 100.0
+    try:
+        logodds = {k: math.log(v / tot) for k, v in priors.items() if v > 0}
+    except Exception:
+        r.warn("priors not usable for a recomputation", "")
+        return
+    for _fam, weights in grouped.items():
+        for k, d in weights.items():
+            logodds[k] = logodds.get(k, 0) + d * 0.45
+    mx = max(logodds.values())
+    exps = {k: math.exp(v - mx) for k, v in logodds.items()}
+    tt = sum(exps.values())
+    mine = {k: round(v / tt * 100, 1) for k, v in exps.items()}
+    bad = ["%s: page %.1f, grouped %.1f" % (k, post.get(k, -1), mine[k])
+           for k in mine if abs(post.get(k, -999) - mine[k]) > 0.3]
+    if bad:
+        r.fail("the posterior does not match a double-count-free "
+               "recomputation", "; ".join(sorted(bad)[:3]))
+        return
+    r.ok("posterior reproduces exactly with correlated evidence grouped "
+         "(lead %s at %.0f%%)" % (max(mine, key=mine.get), max(mine.values())))
+
+
 def check_call_dated_and_fresh(doc, snap, r):
     """The written call must carry its date and must not quietly rot.
 
@@ -688,14 +745,38 @@ def check_call_dated_and_fresh(doc, snap, r):
         r.fail("the call is past its shelf life and does not say so",
                "%d days old, limit %d" % (age, _o.CALL_STALE_DAYS))
         return
-    # every scenario weight must be a real probability
-    tot = sum(p for p, _n, _c, _b in _o.SCENARIOS)
-    if tot != 100:
-        r.fail("the scenario probabilities do not sum to 100",
-               "they sum to %d" % tot)
+    # The opinion section must not carry probabilities of its own. It once
+    # did, and the page announced a 58% most-likely path in one section and
+    # a 30% one in another, for the same four scenarios.
+    if hasattr(_o, "SCENARIOS"):
+        r.fail("the written call carries its own probabilities",
+               "weights belong in config.forecast.priors so the whole page "
+               "reads one set")
         return
-    r.ok("the written call is dated %s (%d days old) and sums to 100%%"
-         % (_o.CALL_DATE, age))
+    post = snap.get("posterior") or {}
+    if not post:
+        r.warn("no posterior to check the call against", "")
+        return
+    if abs(sum(post.values()) - 100.0) > 0.5:
+        r.fail("the scenario probabilities do not sum to 100",
+               "they sum to %.1f" % sum(post.values()))
+        return
+    # every number the call prints must be one the engine produced
+    sec = _section(doc, "What I think happens next", 24000)
+    if not sec:
+        r.fail("the call section was not found", "heading may have changed")
+        return
+    shown = set(re.findall(r">(\d{1,3})%</span>", sec))
+    want = set(format(v, ".0f") for v in post.values())
+    rogue = shown - want
+    if rogue:
+        r.fail("the call shows a probability the engine did not produce",
+               "page says %s, engine says %s"
+               % (", ".join(sorted(rogue)), ", ".join(sorted(want))))
+        return
+    lead = max(post, key=post.get)
+    r.ok("the call is dated %s (%dd), uses the engine's own weights, "
+         "lead scenario %s at %.0f%%" % (_o.CALL_DATE, age, lead, post[lead]))
 
 
 def check_browser_levels_match_config(doc, snap, r):
@@ -956,8 +1037,15 @@ def check_shop_traced(doc, snap, r):
     if not rates:
         # Nothing to trace is not the same as a trace that is wrong. When
         # the shop's own site is down the page says so in its own banner.
+        # Say so out loud, though: a check that returns in silence is
+        # indistinguishable from a check that was quietly broken, and the
+        # meta-check that polices that was blocking the whole build.
+        r.warn("skipped: the retailer published no rates today",
+               "the page shows its own 'shop rates unavailable' notice")
         return
     if not sec or not rates:
+        r.warn("skipped: no shop rates published today",
+               "the retailer's site did not answer; the page says so itself")
         return
     txt = _text(sec)
     missing = []
@@ -984,6 +1072,10 @@ def check_fed_odds_consistent(doc, snap, r):
     if live is None:
         if re.search(r"Hike is (?:about )?\d+% priced", txt):
             r.fail("hike odds quoted with no live feed behind them", "")
+            return
+        r.warn("skipped: no live Fed-odds feed today",
+               "the page quotes no percentage, which is the correct "
+               "behaviour when all three venues are unreachable")
         return
     said = set()
     for m in re.finditer(r"Hike is (?:about )?(\d+(?:\.\d)?)% priced", txt):
@@ -1062,11 +1154,14 @@ def check_headlines_fresh(doc, snap, r):
     from datetime import datetime, timezone
     m = re.search(r"<h2[^>]*>\s*Latest headlines\s*</h2>", doc)
     if not m:
+        r.warn("skipped: no headlines section on the page",
+               "the news feed is down; the section is omitted entirely")
         return
     win = doc[m.end():]
     dates = re.findall(r"&middot;\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),"
                        r"\s*\d{1,2} \w{3} \d{4}[^<]*)", win)
     if not dates:
+        r.warn("skipped: no dated headlines to age-check", "")
         return
     now = datetime.now(timezone.utc)
     old = []
@@ -1141,6 +1236,9 @@ def check_brent_contract(doc, snap, r):
     b = (snap.get("indicators") or {}).get("brent") or {}
     px = b.get("price")
     if px is None:
+        r.warn("skipped: no Brent price today",
+               "the oil feed is down; the page drops the figure rather "
+               "than printing a stale one")
         return
     txt = _text(doc)
     nxt = b.get("next_price")
@@ -1366,7 +1464,13 @@ def check_change_is_live(doc, snap, r):
         return
     ind = snap.get("indicators") or {}
     is_open = bool((ind.get("session") or {}).get("open"))
-    if not is_open and re.search(r"(?:jumped|rose|fell|dropped|flat|moved)[^.]{0,24}today", txt):
+    # Scope this to the headline sentence. Scanning the whole page made it
+    # fire on "my starting view, moved by today's live data" - a sentence
+    # about the forecast, not the price. A check that cannot tell those
+    # apart will eventually be switched off by whoever it annoys.
+    seg = txt[m.start():m.start() + 220]
+    if not is_open and re.search(
+            r"(?:jumped|rose|fell|dropped|flat|moved)[^.]{0,24}today", seg):
         r.fail("page claims a move 'today' while the market is shut",
                "spot gold is not trading")
         return
@@ -1507,6 +1611,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_evidence_not_double_counted(doc, snap, r)
     check_call_dated_and_fresh(doc, snap, r)
     check_browser_levels_match_config(doc, snap, r)
     check_no_unconfirmed_holding(doc, snap, r)

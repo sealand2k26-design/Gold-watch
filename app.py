@@ -225,21 +225,46 @@ def load_config():
 # --------------------------------------------------------------------------
 # scenario engine
 # --------------------------------------------------------------------------
-PRIORS = {"A": 0.35, "B": 0.30, "C": 0.25, "D": 0.10}
+def _load_priors():
+    """My considered starting view, read from config so one edit moves it all.
+
+    These were hardcoded here while a separate hand-written forecast section
+    stated different numbers, so the page announced a 58% most-likely path in
+    one place and a 30% one in another. There is now a single set.
+    """
+    import os as _os, json as _json
+    p = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "config.json")
+    default = {"A": 0.35, "B": 0.30, "C": 0.25, "D": 0.10}
+    try:
+        pr = (_json.load(open(p, encoding="utf-8")).get("forecast") or {}).get("priors")
+        vals = {k: float(pr[k]) for k in ("A", "B", "C", "D") if k in pr}
+        tot = sum(vals.values())
+        if len(vals) == 4 and tot > 0:
+            return {k: v / tot for k, v in vals.items()}
+    except Exception:
+        pass
+    return default
+
+
+PRIORS = _load_priors()
 
 SCENARIOS = {
     "A": {"name": "Inflation wins",
           "blurb": "Oil stays bid, Fed hikes through Q1 and keeps going",
-          "gold": "$3,000 – $3,400 through H1 2027", "colour": "#f85149"},
+          "gold": "$3,000 – $3,400 through H1 2027", "end2027": 3100,
+          "colour": "#f85149"},
     "B": {"name": "The credit event",
           "blurb": "AI financing cracks, Fed forced to pivot",
-          "gold": "$3,200 first, then $4,500 – $5,500", "colour": "#3fb950"},
-    "C": {"name": "Muddle through",
+          "gold": "$3,200 first, then $4,500 – $5,500", "end2027": 5000,
+          "colour": "#3fb950"},
+    "C": {"name": "Grind down, then recover",
           "blurb": "Two more hikes then a long pause",
-          "gold": "$3,400 – $4,000, then $4,200 – $4,600 late 2027", "colour": "#58a6ff"},
+          "gold": "$3,400 – $4,000, then $4,200 – $4,600 late 2027",
+          "end2027": 4400, "colour": "#58a6ff"},
     "D": {"name": "Fiscal accident",
           "blurb": "Debt ceiling or failed auction breaks the long end",
-          "gold": "$5,000+ regardless of the Fed", "colour": "#f0b429"},
+          "gold": "$5,000+ regardless of the Fed", "end2027": 5200,
+          "colour": "#f0b429"},
 }
 
 
@@ -373,10 +398,30 @@ def run_engine(indicators, manual):
                         "tone": tone, "weights": w,
                         "stale_date": manual.get("cb_buying_tonnes_q", {}).get("asof")})
 
-    # accumulate in log space
-    logodds = {k: math.log(v) for k, v in PRIORS.items()}
+    # Correlated evidence must not be counted as independent evidence.
+    #
+    # Oracle's share-price collapse, Oracle's CDS and the Nasdaq drawdown
+    # are three measurements of one story: stress in AI credit. Summing
+    # them pushed the credit scenario from a 30% prior to 59% - and 77% of
+    # that update came from Oracle alone, counted twice. Inside a family,
+    # take the single strongest reading rather than the sum. The evidence
+    # is still heard; it is just not heard three times.
+    FAMILIES = {
+        "orcl": "ai_credit", "oracle_cds": "ai_credit", "ndx": "ai_credit",
+        "core_pce": "inflation", "brent": "inflation",
+        "real10": "rates", "dgs30": "rates", "dxy": "rates",
+    }
+    grouped = {}
     for s in signals:
-        for k, delta in s.get("weights", {}).items():
+        fam = FAMILIES.get(s.get("key"), "solo:%s" % s.get("key"))
+        for k, delta in (s.get("weights") or {}).items():
+            cur = grouped.setdefault(fam, {}).get(k)
+            if cur is None or abs(delta) > abs(cur):
+                grouped[fam][k] = delta
+
+    logodds = {k: math.log(v) for k, v in PRIORS.items()}
+    for fam, weights in grouped.items():
+        for k, delta in weights.items():
             logodds[k] = logodds.get(k, 0) + delta * 0.45  # damping factor
 
     mx = max(logodds.values())

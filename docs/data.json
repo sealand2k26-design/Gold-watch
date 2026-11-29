@@ -101,23 +101,23 @@
   "posterior": {
    "A": {
     "base": 30.5,
-    "diff": -7.4,
-    "now": 23.1
+    "diff": -16.5,
+    "now": 14.0
    },
    "B": {
     "base": 44.9,
-    "diff": 13.4,
-    "now": 58.3
+    "diff": 3.1,
+    "now": 48.0
    },
    "C": {
     "base": 18.2,
-    "diff": -4.4,
-    "now": 13.8
+    "diff": 15.3,
+    "now": 33.5
    },
    "D": {
     "base": 6.4,
-    "diff": -1.6,
-    "now": 4.8
+    "diff": -1.8,
+    "now": 4.6
    }
   },
   "real10": {
@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 12:10:40 UTC",
+ "generated": "2026-11-29 12:36:05 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -244,7 +244,7 @@
    "value": 3.88
   },
   "fedodds": {
-   "asof": "2026-11-29T12:10:38Z",
+   "asof": "2026-11-29T12:36:03Z",
    "each": {
     "futures": 98.6,
     "kalshi": 96.0,
@@ -258,7 +258,7 @@
    "value": 96.2
   },
   "fxlive": {
-   "asof": "2026-11-29T12:10:38Z",
+   "asof": "2026-11-29T12:36:04Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -293,7 +293,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T12:10:39Z",
+   "asof": "2026-11-29T12:36:04Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -492,7 +492,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T12:10:39Z",
+   "asof": "2026-11-29T12:36:04Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -550,7 +550,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T12:10:39Z",
+    "asof": "2026-11-29T12:36:05Z",
     "each": [
      {
       "rows": {
@@ -583,7 +583,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T12:10:39Z",
+    "asof": "2026-11-29T12:36:05Z",
     "each": [
      {
       "rows": {
@@ -638,7 +638,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T12:10:39Z",
+   "asof": "2026-11-29T12:36:04Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -658,7 +658,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T12:10:38Z",
+   "asof": "2026-11-29T12:36:03Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -674,7 +674,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T12:10:39Z",
+   "asof": "2026-11-29T12:36:04Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -703,11 +703,11 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-29T12:10:38Z",
-   "change_pct": -0.11
+   "asof": "2026-11-29T12:36:03Z",
+   "change_pct": -0.14
   },
   "spotsess": {
-   "asof": "2026-11-29T12:10:38Z",
+   "asof": "2026-11-29T12:36:03Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -716,21 +716,21 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T12:10:38Z",
+   "asof": "2026-11-29T12:36:04Z",
    "n_ok": 3,
-   "price": 3645.71,
+   "price": 3644.4,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3645.71
+     "price": 3644.4
     },
     {
      "name": "Kraken XAUT",
-     "price": 3644.55
+     "price": 3642.75
     },
     {
      "name": "OKX PAXG",
-     "price": 3648.1
+     "price": 3647.7
     }
    ]
   },
@@ -757,7 +757,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T12:10:38Z",
+   "inr_asof": "2026-11-29T12:36:04Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -924,7 +924,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": -70,
+    "in_mins": -96,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
@@ -1085,7 +1085,7 @@
    },
    {
     "icon": ">",
-    "text": "Most likely path right now (58%): The AI bubble bursts. If that happens \u2014 gold dips hard first, then jumps a long way.",
+    "text": "Most likely path right now (48%): The AI bubble bursts. If that happens \u2014 gold dips hard first, then jumps a long way.",
     "tone": "neutral"
    }
   ],
@@ -1150,39 +1150,43 @@
   ]
  },
  "posterior": {
-  "A": 23.1,
-  "B": 58.3,
-  "C": 13.8,
-  "D": 4.8
+  "A": 14.0,
+  "B": 48.0,
+  "C": 33.5,
+  "D": 4.6
  },
  "priors": {
-  "A": 35.0,
+  "A": 18.0,
   "B": 30.0,
-  "C": 25.0,
-  "D": 10.0
+  "C": 45.0,
+  "D": 7.0
  },
  "scenarios": {
   "A": {
    "blurb": "Oil stays bid, Fed hikes through Q1 and keeps going",
    "colour": "#f85149",
+   "end2027": 3100,
    "gold": "$3,000 \u2013 $3,400 through H1 2027",
    "name": "Inflation wins"
   },
   "B": {
    "blurb": "AI financing cracks, Fed forced to pivot",
    "colour": "#3fb950",
+   "end2027": 5000,
    "gold": "$3,200 first, then $4,500 \u2013 $5,500",
    "name": "The credit event"
   },
   "C": {
    "blurb": "Two more hikes then a long pause",
    "colour": "#58a6ff",
+   "end2027": 4400,
    "gold": "$3,400 \u2013 $4,000, then $4,200 \u2013 $4,600 late 2027",
-   "name": "Muddle through"
+   "name": "Grind down, then recover"
   },
   "D": {
    "blurb": "Debt ceiling or failed auction breaks the long end",
    "colour": "#f0b429",
+   "end2027": 5200,
    "gold": "$5,000+ regardless of the Fed",
    "name": "Fiscal accident"
   }

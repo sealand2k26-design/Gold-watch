@@ -1191,41 +1191,60 @@ def _spread_table(snap):
         for r in m.get("rows", []):
             if r.get("karat") not in ("24k", "22k"):
                 continue
+            # Two different quantities get printed here: what shops actually
+            # charge locally, and the world price converted into local money.
+            # In Saudi those are a fraction of a percent apart. In India the
+            # gap is duty plus GST plus the local premium - 15% or more - so
+            # calling it a "spread" between sources stated a disagreement that
+            # does not exist and buried the real one. Keep them apart.
             vals, cells = [], []
             for src in each:
                 v = (src.get("rows") or {}).get(r["karat"])
                 if v:
                     v = v * (m.get("grams") or 1)
-                    vals.append(v)
-                    cells.append((src["source"].replace("www.", "").split("/")[0], v))
+                    nm = src["source"].replace("www.", "").split("/")[0]
+                    world = (mk == "india" and "livepriceofgold" in nm)
+                    if not world:
+                        vals.append(v)
+                    cells.append((nm + (" (world price, not the shop rate)" if world else ""),
+                                  v, world))
+            world_v = None
             if r.get("computed"):
-                vals.append(r["computed"])
-                cells.append(("our sum from live spot", r["computed"]))
-            if len(cells) < 2:
+                world_v = r["computed"]
+                cells.append(("the world price converted", r["computed"], True))
+            if len([c for c in cells if not c[2]]) < 2:
                 continue
             lo, hi = min(vals), max(vals)
             dp = 2 if (m.get("grams") or 1) == 1 and mk == "ksa" else 2
             inner = " &nbsp;&middot;&nbsp; ".join(
-                '%s <b style="font-family:ui-monospace,Menlo,monospace">%s</b>'
-                % (e(n), format(v, ",.%df" % dp)) for n, v in cells)
+                '<span style="color:%s">%s <b style="font-family:ui-monospace,'
+                'Menlo,monospace">%s</b></span>'
+                % ("#999" if w else "inherit", e(n), format(v, ",.%df" % dp))
+                for n, v, w in cells)
             rows.append(
                 '<div style="padding:7px 0;border-bottom:1px solid #f0f0f0">'
                 '<div style="font-size:12px;color:#888;letter-spacing:.3px">%s %s</div>'
                 '<div style="font-size:13px;margin-top:2px">%s</div>'
                 '<div style="font-size:11.5px;color:%s;margin-top:3px">'
-                'spread %s &ndash; %s, that is <b>%.3f%%</b></div></div>'
+                'the shops disagree by <b>%.3f%%</b> (%s &ndash; %s)%s</div></div>'
                 % (e(m.get("label", "")), e(r["karat"]), inner,
                    "#2f9e44" if (hi / lo - 1) * 100 < 0.3 else "#e8a33d",
-                   format(lo, ",.2f"), format(hi, ",.2f"), (hi / lo - 1) * 100)
+                   (hi / lo - 1) * 100, format(lo, ",.2f"), format(hi, ",.2f"),
+                   ("" if world_v is None else
+                    ' &nbsp;&middot;&nbsp; they sit <b>%+.1f%%</b> above the world price'
+                    % ((((lo + hi) / 2.0) / world_v - 1) * 100)))
             )
         out.extend(rows)
     if not out:
         return ""
     return (
         '<div style="margin-top:16px;font-size:13px;color:#666">'
-        'Every price anyone publishes for the same gram of gold, side by side. '
-        'They never agree exactly - each site takes its own snapshot of spot. '
-        'If the number you find sits inside these bands, both of you are right.</div>'
+        'What each site publishes for the same gram, side by side. The '
+        'percentage is how far the <b>shops</b> disagree with each other. '
+        'Figures in grey are the world price converted into local money, not '
+        'a shop rate &mdash; they are shown for comparison, not counted as '
+        'disagreement. If the number you find sits inside the shop band, '
+        'nothing is wrong.</div>'
         '<div style="margin-top:6px">%s</div>' % "".join(out)
     )
 

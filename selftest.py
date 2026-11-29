@@ -593,6 +593,46 @@ def check_feed_counts(doc, snap, r):
              % (real_ans, real_cnt, real_tried))
 
 
+def check_spread_claims(doc, snap, r):
+    """"The shops disagree by X%" must be the real gap between shop quotes.
+
+    The comparison list mixes two quantities: what shops charge, and the world
+    price converted into local money. Treating the second as a competing
+    source reported India's 15% import premium as if publishers disagreed by
+    15%, while hiding the 3% they really do differ by.
+    """
+    txt = _text(doc)
+    found = 0
+    for m in re.finditer(r"the shops disagree by ([\d.]+)% \(([\d,.]+) . ([\d,.]+)\)", txt):
+        pct = float(m.group(1))
+        lo = float(m.group(2).replace(",", ""))
+        hi = float(m.group(3).replace(",", ""))
+        want = (hi / lo - 1) * 100 if lo else 0.0
+        found += 1
+        if abs(pct - want) > 0.01:
+            r.fail("stated disagreement does not match its own band",
+                   "says %.3f%%, band %s-%s gives %.3f%%"
+                   % (pct, m.group(2), m.group(3), want))
+            return
+        if hi < lo:
+            r.fail("disagreement band is backwards", m.group(0)[:60])
+            return
+    ir = (snap.get("indicators") or {}).get("inretail") or {}
+    each = ir.get("each") or {}
+    if len(each) >= 2:
+        vals = [v.get("24") for v in each.values() if v.get("24")]
+        if vals:
+            want = (max(vals) / min(vals) - 1) * 100
+            if not re.search(r"the shops disagree by %.3f%%" % want, txt):
+                r.fail("India shop disagreement not reported",
+                       "publishers differ by %.3f%%" % want)
+                return
+    if found:
+        r.ok("every stated disagreement matches its own band (%d)" % found)
+    else:
+        r.warn("no disagreement figures found to check", "")
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -771,6 +811,7 @@ def run(doc, snap):
     check_chart_one_instrument(doc, snap, r)
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
+    check_spread_claims(doc, snap, r)
     return r
 
 

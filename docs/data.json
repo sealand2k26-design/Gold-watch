@@ -135,8 +135,8 @@
  },
  "forecast": {
   "actual": 3668.5,
-  "error_pct": 1.41,
-  "expected_today": 3618,
+  "error_pct": 1.76,
+  "expected_today": 3605,
   "invalidation": 3268,
   "key_bet": "Gold trades below $3,400 before it trades above $4,000 (70%)",
   "locked_on": "2026-11-27",
@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-28 23:28:20 UTC",
+ "generated": "2026-11-29 00:10:31 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -240,7 +240,7 @@
    "value": 3.88
   },
   "fxlive": {
-   "asof": "2026-11-28T23:28:18Z",
+   "asof": "2026-11-29T00:10:29Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -248,7 +248,7 @@
    "sources": [
     {
      "name": "open.er-api.com",
-     "price": 92.9761,
+     "price": 92.9446,
      "used": true
     },
     {
@@ -262,8 +262,8 @@
      "used": true
     }
    ],
-   "spread": 0.0239,
-   "spread_pct": 0.026
+   "spread": 0.0554,
+   "spread_pct": 0.06
   },
   "gld": {
    "asof": "2026-11-27 18:00 UTC",
@@ -275,7 +275,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-28T23:28:19Z",
+   "asof": "2026-11-29T00:10:29Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -474,7 +474,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-28T23:28:18Z",
+   "asof": "2026-11-29T00:10:30Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -500,7 +500,7 @@
    },
    "their_dates": {
     "bankbazaar.com": "29 Nov 2026",
-    "goodreturns.in": "Nov 28, 2026"
+    "goodreturns.in": "Nov 29, 2026"
    }
   },
   "ndx": {
@@ -532,7 +532,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-28T23:28:20Z",
+    "asof": "2026-11-29T00:10:30Z",
     "each": [
      {
       "rows": {
@@ -565,7 +565,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-28T23:28:20Z",
+    "asof": "2026-11-29T00:10:30Z",
     "each": [
      {
       "rows": {
@@ -620,7 +620,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-28T23:28:19Z",
+   "asof": "2026-11-29T00:10:29Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -640,7 +640,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-28T23:28:18Z",
+   "asof": "2026-11-29T00:10:29Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -656,7 +656,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-28T23:28:18Z",
+   "asof": "2026-11-29T00:10:29Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -685,25 +685,25 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-28T23:28:18Z",
-   "change_pct": -0.07
+   "asof": "2026-11-29T00:10:29Z",
+   "change_pct": 0.0
   },
   "token": {
-   "asof": "2026-11-28T23:28:18Z",
+   "asof": "2026-11-29T00:10:29Z",
    "n_ok": 3,
-   "price": 3648.28,
+   "price": 3649.6,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3648.28
+     "price": 3649.6
     },
     {
      "name": "Kraken XAUT",
-     "price": 3647.65
+     "price": 3649.2
     },
     {
      "name": "OKX PAXG",
-     "price": 3651.3
+     "price": 3652.8
     }
    ]
   },
@@ -730,7 +730,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-28T23:28:18Z",
+   "inr_asof": "2026-11-29T00:10:29Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -915,7 +915,7 @@
   "lines": [
    {
     "icon": "=",
-    "text": "That is almost exactly where the plan expected it ($3,618). Nothing surprising yet.",
+    "text": "That is almost exactly where the plan expected it ($3,605). Nothing surprising yet.",
     "tone": "neutral"
    },
    {

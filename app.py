@@ -468,7 +468,23 @@ def plain_summary(indicators, posterior, forecast, cfg):
     # Spot is the live number at weekends; GC=F is frozen from Friday's close.
     # Running the decision off a stale futures price was simply wrong.
     g = (indicators.get("spot") or {}).get("price") or (indicators.get("gold") or {}).get("price")
-    chg = (indicators.get("gold") or {}).get("change_pct")
+    # The change must describe the SAME metal as the price above it.
+    # GC=F is a different instrument and it freezes at Friday's close, so by
+    # Saturday its "today" figure is describing Thursday. Use spot's own
+    # session move, and fall back to the 24-hour token market, which is the
+    # only gold that is genuinely trading at a weekend.
+    _sess = indicators.get("session") or {}
+    _mkt_open = bool(_sess.get("open"))
+    _sp = indicators.get("spotsess") or {}
+    chg = _sp.get("session_pct")
+    chg_window = "on the session"
+    if _mkt_open:
+        _pc = _sp.get("prev_close")
+        chg = round((g / _pc - 1) * 100, 2) if (_pc and g) else None
+        chg_window = "today"
+    if chg is None:
+        chg = (indicators.get("spotchg") or {}).get("change_pct")
+        chg_window = "today" if _mkt_open else "over the last 24 hours"
     brent = (indicators.get("brent") or {}).get("price")
     pce = (indicators.get("core_pce") or {}).get("value")
     dxy = (indicators.get("dxy") or {}).get("price")
@@ -478,18 +494,23 @@ def plain_summary(indicators, posterior, forecast, cfg):
     if g is None:
         return {"headline": "Price feed is down.", "lines": [], "action": None, "mood": "neutral"}
 
-    move = "barely moved"
+    move = "barely moved %s" % chg_window
     if chg is not None:
         if chg > 1.5:
-            move = f"jumped {chg:.1f}% today"
+            move = f"jumped {chg:.1f}% {chg_window}"
         elif chg > 0.3:
-            move = f"rose {chg:.1f}% today"
+            move = f"rose {chg:.1f}% {chg_window}"
         elif chg < -1.5:
-            move = f"dropped {abs(chg):.1f}% today"
+            move = f"dropped {abs(chg):.1f}% {chg_window}"
         elif chg < -0.3:
-            move = f"fell {abs(chg):.1f}% today"
+            move = f"fell {abs(chg):.1f}% {chg_window}"
+        elif abs(chg) < 0.1:
+            move = f"was flat {chg_window}"
 
-    headline = f"Gold is ${g:,.0f} an ounce and {move}."
+    if _mkt_open:
+        headline = f"Gold is ${g:,.0f} an ounce and {move}."
+    else:
+        headline = f"Gold finished Friday at ${g:,.0f} an ounce and {move}."
 
     lines = []
 
@@ -831,6 +852,50 @@ def spot_change():
         raise ValueError("bad kraken quote")
     return {"change_pct": round((c / o - 1) * 100, 2),
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+def spot_session():
+    """The previous *session* close for spot gold, from a dated feed.
+
+    The headline needs an honest answer to "how did gold do?". GC=F futures
+    carry their own change figure, but it is a different instrument and it
+    freezes on Friday, so by Saturday it describes Thursday. This walks a
+    dated spot series back from yesterday until it finds a published close
+    that is not today's, which gives a true session-over-session move for the
+    same metal the headline quotes.
+    """
+    base = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@%s/v1/currencies/xau.json"
+    today = datetime.now(timezone.utc).date()
+    seen = []
+    for back in range(1, 7):
+        d = today - timedelta(days=back)
+        try:
+            r = session("plain").get(base % d.isoformat(), timeout=(5, 8))
+            if r.status_code != 200:
+                continue
+            j = r.json()
+            v = (j.get("xau") or {}).get("usd")
+            if not v:
+                continue
+            px = 1.0 / float(v) if float(v) < 1 else float(v)
+            if not (100 < px < 20000):
+                continue
+            seen.append((j.get("date") or d.isoformat(), round(px, 2)))
+            if len(seen) >= 2:
+                break
+        except Exception:
+            continue
+    if not seen:
+        raise ValueError("spot session: no dated close could be read")
+    their_date, close = seen[0]
+    out = {"prev_close": close, "their_date": their_date,
+           "source": "currency-api dated XAU/USD",
+           "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if len(seen) > 1:
+        out["prior_close"] = seen[1][1]
+        out["prior_date"] = seen[1][0]
+        out["session_pct"] = round((close / seen[1][1] - 1) * 100, 2)
+    return out
 
 
 SQ_QUOTE = {}
@@ -1569,6 +1634,7 @@ def build_snapshot():
         "spot":   lambda: cached("spot",   spot_gold),
         "fxlive": lambda: cached("fxlive", fx_live),
         "spotchg": lambda: cached("spotchg", spot_change),
+        "spotsess": lambda: cached("spotsess", spot_session),
         "session": lambda: market_state(),
         "token":   lambda: cached("token", token_gold),
         "retail":  lambda: cached("retail", sona_rates),

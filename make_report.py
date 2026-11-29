@@ -287,6 +287,7 @@ SOURCE_OF = {
     "spot":     ("Spot gold (XAU/USD)",        "", "spot"),
     "gold":     ("Gold futures (COMEX GC=F)",  "Yahoo Finance", "market"),
     "spotchg":  ("Gold move since midnight",   "Kraken, 24-hour market", "market24"),
+    "spotsess": ("Gold move, last full session", "currency-api dated XAU/USD", "market"),
     "brent":    ("Brent crude oil",            "Yahoo Finance", "market"),
     "dxy":      ("US dollar index",            "Yahoo Finance", "market"),
     "silver":   ("Silver",                     "Yahoo Finance", "market"),
@@ -679,9 +680,17 @@ def sources_block(snap):
         if key == "spotchg":
             val = v.get("change_pct")
             val = ("%+.2f%%" % val) if val is not None else None
+        elif key == "spotsess":
+            val = v.get("session_pct")
+            val = ("%+.2f%%" % val) if val is not None else None
         else:
             val = v.get("price", v.get("value"))
         stamp = v.get("asof") or v.get("date")
+        if key == "spotsess":
+            # the row describes a past session, so it must carry THAT date,
+            # not the moment we happened to fetch it - otherwise a Friday
+            # figure renders as "live"
+            stamp = v.get("their_date") or stamp
         if val is None or not stamp:
             continue
         if key == "spot":
@@ -1965,8 +1974,13 @@ def render(snap, news):
     if schg.get("change_pct") is not None:
         chg_txt = "%+.2f%% since midnight" % schg["change_pct"]
         chg_val = schg["change_pct"]
+    elif (ind.get("spotsess") or {}).get("session_pct") is not None:
+        # spot's own session move - same metal as the headline above it
+        chg_txt = "%+.2f%% in the last session" % ind["spotsess"]["session_pct"]
+        chg_val = ind["spotsess"]["session_pct"]
     elif gold.get("change_pct") is not None:
-        chg_txt = "%+.2f%% at Friday's close" % gold["change_pct"]
+        # last resort: a different instrument, so say which one
+        chg_txt = "%+.2f%% (COMEX futures, Friday)" % gold["change_pct"]
         chg_val = gold["change_pct"]
     else:
         chg_txt, chg_val = "-", 0

@@ -17,6 +17,7 @@ are suspicious but can legitimately happen, such as a feed being unavailable.
 import html
 import json
 import re
+from datetime import datetime
 import sys
 
 
@@ -448,6 +449,86 @@ def check_plan_grams(doc, snap, r):
         r.warn("no plan conversions found to check", "")
 
 
+def check_freshness_honest(doc, snap, r):
+    """A row may only say "live" if its own timestamp really is recent.
+
+    A feed fetched a moment ago can still be describing Friday. Stamping the
+    fetch time instead of the data's own date made a past session render as
+    "live" - the exact thing a reader checks a timestamp for.
+    """
+    sec = _section(doc, "Where these numbers come from", 30000)
+    if not sec:
+        return
+    built = snap.get("generated") or snap.get("asof") or ""
+    try:
+        now = datetime.strptime(built[:19].replace("T", " "), "%Y-%m-%d %H:%M:%S")
+    except Exception:                                   # noqa: BLE001
+        now = datetime.utcnow()
+    bad = []
+    for row in re.findall(r"<tr>(.*?)</tr>", sec, re.S):
+        c = [_text(x) for x in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+        if len(c) < 4 or c[3].lower() not in ("live", "computed live"):
+            continue
+        stamp = c[2].strip()
+        if not re.match(r"\d{4}-\d{2}-\d{2}", stamp):
+            continue
+        try:
+            t = datetime.strptime(stamp[:16], "%Y-%m-%d %H:%M")
+        except Exception:                               # noqa: BLE001
+            try:
+                t = datetime.strptime(stamp[:10], "%Y-%m-%d")
+            except Exception:                           # noqa: BLE001
+                continue
+        hrs = (now - t).total_seconds() / 3600.0
+        if hrs > 2.5:
+            bad.append("%s says '%s' but is %.0fh old" % (c[0][:34], c[3], hrs))
+    if bad:
+        r.fail("a source claims to be live but is not", "; ".join(bad[:3]))
+    else:
+        r.ok("every row marked live really is under 2h old")
+
+
+def check_change_is_live(doc, snap, r):
+    """The move quoted beside the price must describe the SAME metal.
+
+    GC=F futures carry their own change figure and it freezes at Friday's
+    close, so on a Saturday it silently describes Thursday. The page once
+    said gold "jumped 2.9% today" while the market was shut and spot had in
+    fact been flat. Pin the sentence to spot's own session move.
+    """
+    txt = _text(doc)
+    m = re.search(r"Gold (?:is|finished)[^.]{0,140}?"
+                  r"(?:jumped|rose|fell|dropped|was flat|barely moved)"
+                  r"(?:\s+([\d.]+)%)?", txt)
+    if not m:
+        r.warn("no headline move sentence found", "")
+        return
+    ind = snap.get("indicators") or {}
+    is_open = bool((ind.get("session") or {}).get("open"))
+    if not is_open and re.search(r"(?:jumped|rose|fell|dropped|flat|moved)[^.]{0,24}today", txt):
+        r.fail("page claims a move 'today' while the market is shut",
+               "spot gold is not trading")
+        return
+    shown = float(m.group(1)) if m.group(1) else 0.0
+    sp = ind.get("spotsess") or {}
+    live = sp.get("session_pct")
+    if live is None:
+        live = (ind.get("spotchg") or {}).get("change_pct")
+    if live is None:
+        r.warn("no live change feed to compare against", "")
+        return
+    futures = (ind.get("gold") or {}).get("change_pct")
+    if futures is not None and abs(shown - abs(futures)) < 0.01 \
+            and abs(abs(live) - abs(futures)) > 0.2:
+        r.fail("headline move came from futures, not spot",
+               "shows %.2f%% (GC=F) but spot moved %.2f%%" % (futures, live))
+    elif abs(shown - abs(live)) > 0.11:
+        r.fail("headline move disagrees with the spot feed",
+               "page says %.1f%%, spot feed says %.2f%%" % (shown, live))
+    else:
+        r.ok("headline move matches spot's own session (%.2f%%)" % live)
+
+
 def check_tag_balance(doc, r):
     """Block-level tags must balance. The page is assembled by string surgery."""
     bad = []
@@ -541,6 +622,8 @@ def run(doc, snap):
     check_manual_labelled(doc, snap, r)
     check_freshness_column(doc, r)
     check_action_agrees(doc, snap, r)
+    check_change_is_live(doc, snap, r)
+    check_freshness_honest(doc, snap, r)
     return r
 
 

@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 09:58:04 UTC",
+ "generated": "2026-11-29 11:06:56 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -244,7 +244,7 @@
    "value": 3.88
   },
   "fedodds": {
-   "asof": "2026-11-29T09:58:02Z",
+   "asof": "2026-11-29T11:06:54Z",
    "each": {
     "futures": 98.6,
     "kalshi": 96.0,
@@ -258,7 +258,7 @@
    "value": 96.2
   },
   "fxlive": {
-   "asof": "2026-11-29T09:58:03Z",
+   "asof": "2026-11-29T11:06:55Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -293,7 +293,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T09:58:03Z",
+   "asof": "2026-11-29T11:06:55Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -492,7 +492,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T09:58:02Z",
+   "asof": "2026-11-29T11:06:55Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -550,7 +550,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T09:58:04Z",
+    "asof": "2026-11-29T11:06:55Z",
     "each": [
      {
       "rows": {
@@ -583,7 +583,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T09:58:04Z",
+    "asof": "2026-11-29T11:06:55Z",
     "each": [
      {
       "rows": {
@@ -638,7 +638,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T09:58:03Z",
+   "asof": "2026-11-29T11:06:55Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -658,7 +658,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T09:58:02Z",
+   "asof": "2026-11-29T11:06:54Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -674,7 +674,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T09:58:03Z",
+   "asof": "2026-11-29T11:06:54Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -703,11 +703,11 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-29T09:58:02Z",
-   "change_pct": -0.15
+   "asof": "2026-11-29T11:06:54Z",
+   "change_pct": -0.23
   },
   "spotsess": {
-   "asof": "2026-11-29T09:58:02Z",
+   "asof": "2026-11-29T11:06:54Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -716,21 +716,21 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T09:58:02Z",
+   "asof": "2026-11-29T11:06:54Z",
    "n_ok": 3,
-   "price": 3643.94,
+   "price": 3641.29,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3643.94
+     "price": 3641.29
     },
     {
      "name": "Kraken XAUT",
-     "price": 3642.55
+     "price": 3639.45
     },
     {
      "name": "OKX PAXG",
-     "price": 3646.5
+     "price": 3644.9
     }
    ]
   },
@@ -757,7 +757,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T09:58:03Z",
+   "inr_asof": "2026-11-29T11:06:55Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -924,11 +924,11 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": 61,
+    "in_mins": -6,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
-    "started": false,
+    "started": true,
     "status": "today",
     "utc": "11:00",
     "why": "They set oil output for early 2027. Meetings run from 11:00 GMT, with the full 21-country ministerial expected around 13:00 GMT. Reuters reports a deal in principle to leave Q1 targets unchanged, so a rollover is already in the price - only a surprise moves oil. A cut would lift oil and inflation, which is bad for gold.",
@@ -1058,7 +1058,7 @@
  "plain": {
   "action": {
    "label": "HOLD \u2014 NOTHING TO DO",
-   "text": "$3,654 sits inside the normal range. If you have bought your first third, just wait. The next real decision point is the Fed meeting on 9 December.",
+   "text": "$3,654 sits inside the normal range. Nothing in the plan triggers here, so just wait. The next real decision point is the Fed meeting on 9 December.",
    "tone": "neutral"
   },
   "headline": "Gold finished Friday at $3,654 an ounce and was flat on the session.",

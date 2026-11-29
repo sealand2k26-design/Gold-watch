@@ -172,11 +172,9 @@
     "tranches": [
       {
         "n": 1,
-        "status": "done",
+        "status": "waiting",
         "label": "First third",
-        "when": "27 Nov 2026",
-        "price": 3630,
-        "note": "Bought. Don't second-guess it - you are in the market."
+        "note": "Not bought yet. Nothing has been purchased - this plan has not started."
       },
       {
         "n": 2,

@@ -655,7 +655,7 @@ def plain_summary(indicators, posterior, forecast, cfg):
                   "tone": "bull"}
     elif g <= 3750:
         action = {"label": "HOLD — NOTHING TO DO",
-                  "text": f"${g:,.0f} sits inside the normal range. If you have bought your first third, "
+                  "text": f"${g:,.0f} sits inside the normal range. Nothing in the plan triggers here, so "
                           f"just wait. The next real decision point is the Fed meeting on 9 December.",
                   "tone": "neutral"}
     else:

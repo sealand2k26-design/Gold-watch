@@ -888,6 +888,97 @@ def check_brent_contract(doc, snap, r):
          % (b.get("contract", "front"), px))
 
 
+def check_one_gold_basis(doc, snap, r):
+    """Every part of the page must price off the same gold.
+
+    The headline, action box and shop prices all read spot, but the
+    forecast tracker and the email alerts were still reading the COMEX
+    futures contract - about fifteen dollars adrift. The published
+    error_pct said 1.76% while the page printed 1.36%, and an alert set at
+    $3,450 would have fired off a price the owner cannot buy at.
+    """
+    ind = snap.get("indicators") or {}
+    spot = (ind.get("spot") or {}).get("price")
+    fut = (ind.get("gold") or {}).get("price")
+    fc = snap.get("forecast") or {}
+    actual = fc.get("actual")
+    if spot is None or actual is None:
+        return
+    if abs(actual - spot) > 0.01:
+        extra = ""
+        if fut is not None and abs(actual - fut) <= 0.01:
+            extra = " - it is the futures price"
+        r.fail("the forecast tracker is not using spot",
+               "forecast.actual %.2f vs spot %.2f%s" % (actual, spot, extra))
+        return
+    # and the percentage printed on the page must be the same one
+    err = fc.get("error_pct")
+    txt = _text(doc)
+    m = re.search(r"off by ([+-]?\d+\.\d+)%", txt)
+    if m and err is not None and abs(float(m.group(1)) - err) > 0.011:
+        r.fail("the page and the data disagree on how far off the plan is",
+               "page says %s%%, data says %s%%" % (m.group(1), err))
+        return
+    # the gold delta must compare spot with spot
+    gd = (snap.get("deltas") or {}).get("gold") or {}
+    if gd.get("now") is not None and abs(gd["now"] - spot) > 0.01:
+        r.fail("the gold change is measured on a different instrument",
+               "delta.now %.2f vs spot %.2f" % (gd["now"], spot))
+        return
+    r.ok("one gold basis everywhere (spot %.2f, plan off by %s%%)"
+         % (spot, err))
+
+
+def check_alert_levels_agree(doc, snap, r):
+    """The banner on the page and the robot that emails must agree.
+
+    config.alerts carries three levels. Only the invalidation one was
+    wired into the page, so at $3,445 the owner would get an email saying
+    the second buy level was hit while the page said nothing had changed.
+    Both now read the same block; this walks every level and proves it.
+    """
+    try:
+        import alerts as mailer
+        import app
+    except Exception:                                        # noqa: BLE001
+        return
+    cfg = app.load_config()
+    a = cfg.get("alerts") or {}
+    if not a:
+        return
+    ind = snap.get("indicators") or {}
+    manual = snap.get("manual") or {}
+    levels = [float(v) for k, v in a.items()
+              if isinstance(v, (int, float))]
+    if not levels:
+        return
+    probes = []
+    for lv in levels:
+        probes += [lv * 0.998, lv * 1.002]
+    bad = []
+    import copy as _copy
+    for px in probes:
+        i2 = _copy.deepcopy(ind)
+        if "spot" not in i2:
+            return
+        i2["spot"]["price"] = px
+        page = [x for x in app.build_alerts(i2, manual, px, cfg)
+                if "Gold $" in x.get("text", "")]
+        mail = [x["id"] for x in mailer.rules(cfg)
+                if (px <= x["level"] if x["cmp"] == "below"
+                    else px >= x["level"])]
+        if bool(page) != bool(mail):
+            bad.append("$%.0f: page %s, email %s"
+                       % (px, "fires" if page else "silent",
+                          ",".join(mail) or "silent"))
+    if bad:
+        r.fail("the page banner and the email alerts disagree",
+               "; ".join(bad[:3]))
+    else:
+        r.ok("page banner and email alerts agree at all %d probes"
+             % len(probes))
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -1074,6 +1165,8 @@ def run(doc, snap):
     check_headlines_fresh(doc, snap, r)
     check_next_event_is_next(doc, snap, r)
     check_brent_contract(doc, snap, r)
+    check_one_gold_basis(doc, snap, r)
+    check_alert_levels_agree(doc, snap, r)
     return r
 
 

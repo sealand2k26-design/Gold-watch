@@ -477,8 +477,34 @@ def build_alerts(indicators, manual, gold_price, cfg):
     chk(c, lambda v: v > t["oracle_cds_trigger"], "bull",
         lambda v: f"Oracle CDS {v:.0f}bp above {t['oracle_cds_trigger']}bp — scenario B trigger HIT")
 
-    chk(gold_price, lambda v: v < t["gold_invalidation"], "critical",
-        lambda v: f"Gold ${v:,.0f} is below ${t['gold_invalidation']} — THESIS INVALIDATED, stop buying")
+    # All three levels the owner actually set, read from the same block the
+    # emailer reads. Only the invalidation line was wired up here, so at
+    # $3,445 the robot would email "your second buy level is hit" while this
+    # page said "no thresholds breached" - the two disagreeing about the
+    # same price on the same morning.
+    a = cfg.get("alerts") or {}
+    chk(gold_price,
+        lambda v: v < float(a.get("invalidate", t["gold_invalidation"])),
+        "critical",
+        lambda v: "Gold $%s is below $%s — THESIS INVALIDATED, stop buying"
+                  % (format(v, ",.0f"),
+                     format(float(a.get("invalidate",
+                                        t["gold_invalidation"])), ",.0f")))
+    chk(gold_price,
+        lambda v: (float(a.get("invalidate", 0))
+                   <= v <= float(a.get("buy_second", 3450))),
+        "action",
+        lambda v: "Gold $%s is at or below your second buy level of $%s — "
+                  "this is the drop you were waiting for"
+                  % (format(v, ",.0f"),
+                     format(float(a.get("buy_second", 3450)), ",.0f")))
+    chk(gold_price,
+        lambda v: v > float(a.get("dont_chase", 3750)),
+        "warn",
+        lambda v: "Gold $%s is above your do-not-chase level of $%s — "
+                  "sit on your hands"
+                  % (format(v, ",.0f"),
+                     format(float(a.get("dont_chase", 3750)), ",.0f")))
 
     if not alerts:
         alerts.append({"level": "calm",
@@ -765,6 +791,13 @@ def event_calendar(cfg):
     return rows
 
 
+def _load_spot_daily():
+    """The real published daily spot closes already kept on disk."""
+    import json as _json
+    with open(SPOT_DAILY) as fh:
+        return _json.load(fh)
+
+
 def _series_on_or_before(series, want_date, last_asof):
     """Value of a daily series on a given date, counting back from its end.
 
@@ -829,6 +862,19 @@ def compute_deltas(indicators, posterior, baseline):
         # from the other invented a $2.94 move that never happened. Where the
         # displayed series carries its own history, re-read the baseline date
         # from that same series.
+        if key == "gold":
+            # The baseline was captured off GC=F; the page shows spot. Read
+            # the baseline date from the real published spot closes instead
+            # of subtracting one instrument from another.
+            sp = (indicators.get("spot") or {}).get("price")
+            if sp is not None:
+                cur = sp
+                try:
+                    closes = _load_spot_daily()
+                    if baseline.get("date") in closes:
+                        b = closes[baseline["date"]]
+                except Exception:                            # noqa: BLE001
+                    pass
         if key == "brent":
             src = indicators.get("brent") or {}
             hist = src.get("series") or []
@@ -1977,7 +2023,15 @@ def build_snapshot():
                 v.pop("series", None)
 
     manual = cfg["manual"]
-    gold_price = indicators.get("gold", {}).get("price")
+    # Spot, not the futures contract. Everything the reader sees - the
+    # headline, the action box, the shop prices - is priced off spot, but
+    # the forecast tracker and the email alerts were still reading GC=F,
+    # about fifteen dollars adrift. That made the published error_pct
+    # (1.76%) disagree with the one printed on the page (1.36%), and it
+    # meant an alert set at $3,450 would fire off a number the user is not
+    # buying at. One instrument, everywhere.
+    gold_price = ((indicators.get("spot") or {}).get("price")
+                  or (indicators.get("gold") or {}).get("price"))
     posterior, signals = run_engine(indicators, manual)
     _save_disk_cache()
 

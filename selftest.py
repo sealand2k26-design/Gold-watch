@@ -655,6 +655,65 @@ CORE_SOURCES = (
 )
 
 
+def check_alert_level_tracks_the_plan(doc, snap, r):
+    """The alert level must be the level of the buy that is actually next.
+
+    The buy-timing card and the email alerts both fire off
+    alerts.buy_second. The tranches carry their own trigger prices. While
+    nothing is bought those agree, but the moment a purchase is recorded
+    the alert would still be pointing at the slice already bought, and the
+    page would calmly tell the owner to wait for a level he has passed.
+    Nothing caught that, because every check only compared the page with
+    the alert config - and they agreed with each other while both being
+    out of step with the plan.
+    """
+    import os, json as _json
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "config.json")
+    try:
+        cfg = _json.load(open(path, encoding="utf-8"))
+    except Exception as ex:
+        r.fail("config.json will not parse", str(ex)[:80])
+        return
+    tranches = ((cfg.get("plan") or {}).get("tranches") or [])
+    buy = (cfg.get("alerts") or {}).get("buy_second")
+    if not tranches or buy is None:
+        r.warn("no tranches or no buy alert to reconcile", "")
+        return
+    # 0 means "no price trigger, timing based" - not "trigger at zero".
+    priced = [t for t in tranches
+              if t.get("status") != "done"
+              and t.get("trigger_high") is not None
+              and float(t.get("trigger_high") or 0) > 0]
+    if not priced:
+        if "Nothing to buy on price right now" not in doc:
+            r.fail("every priced buy is done but the page still quotes a "
+                   "price to wait for",
+                   "only timing-based slices remain")
+            return
+        r.ok("all priced buys are recorded done; the card says so rather "
+             "than quoting a level")
+        return
+    nxt = priced[0]
+    want = float(nxt["trigger_high"])
+    if abs(float(buy) - want) > 0.01:
+        r.fail("the buy alert does not match the next unbought slice",
+               "alerts.buy_second is %s but '%s' triggers at %s - update "
+               "alerts.buy_second when a tranche is marked done"
+               % (buy, nxt.get("label", "?"), nxt["trigger_high"]))
+        return
+    label = nxt.get("label", "the next buy")
+    expect = ("The first buy level is" if not
+              [t for t in tranches if t.get("status") == "done"]
+              else "Your next buy level is")
+    if expect not in doc:
+        r.fail("the buy card does not describe the right slice",
+               "expected the wording for %s" % label)
+        return
+    r.ok("the buy alert is the next unbought slice (%s at $%s) and the "
+         "card words it correctly" % (label, format(want, ",.0f")))
+
+
 def check_stale_news_cannot_block_the_page(doc, snap, r):
     """A decorative news list must never stop the whole site updating.
 
@@ -1733,6 +1792,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_alert_level_tracks_the_plan(doc, snap, r)
     check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)

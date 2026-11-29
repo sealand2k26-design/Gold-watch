@@ -66,6 +66,12 @@ def _per_gram(usd_oz, fx=3.75):
         return None
 
 
+def per_g_pre(usd_oz, fx):
+    """Dollars an ounce to riyals a gram, for copy written before the
+    local lambda is in scope."""
+    return format(usd_oz / 31.1034768 * fx, ",.2f")
+
+
 def entry_summary(price, fx=3.75):
     """Answer the only question a first-time buyer is actually asking.
 
@@ -84,6 +90,38 @@ def entry_summary(price, fx=3.75):
     stop = al.get("invalidate")
     if not (price and buy and chase and stop):
         return ""
+
+    # Which slice is actually next. This card used to say "the first buy
+    # level" whatever the state of the plan, so once a purchase was
+    # recorded it would still be giving instructions to someone starting
+    # from zero. Note the explicit "is not None" tests: the final tranche
+    # carries a trigger of 0 meaning "no price trigger, timing based", and
+    # a plain truthiness test cannot tell that apart from a missing value.
+    tranches = ((cfg.get("plan") or {}).get("tranches") or [])
+    done = [t for t in tranches if t.get("status") == "done"]
+    pending = [t for t in tranches if t.get("status") != "done"]
+    priced = [t for t in pending
+              if t.get("trigger_high") is not None
+              and float(t.get("trigger_high") or 0) > 0]
+    if tranches and not priced:
+        # Everything with a price trigger is bought; what is left is a date.
+        nxt = pending[0] if pending else None
+        return (
+            '<div style="border:1px solid #e3e3e3;border-left:4px solid '
+            '#2f9e44;border-radius:8px;padding:13px 16px;margin:0 0 14px;'
+            'background:#fff">'
+            '<div style="font-size:11px;letter-spacing:1.6px;color:#666;'
+            'font-weight:700;margin-bottom:6px">WHEN TO BUY</div>'
+            '<div style="font-size:17px;font-weight:700;color:#2f9e44;'
+            'margin-bottom:7px">Nothing to buy on price right now.</div>'
+            '<div style="font-size:13.5px;color:#444;line-height:1.6">'
+            'You have recorded %d of %d buys. The one that is left is not '
+            'triggered by a price: %s<br>Gold is <b>$%s</b> (%s SAR a gram '
+            'for 24k metal).</div></div>'
+            % (len(done), len(tranches),
+               e((nxt or {}).get("note", "timing based.")),
+               format(price, ",.0f"), format(per_g_pre(price, fx))))
+    which = "The first buy level is" if not done else "Your next buy level is"
     gap = price - buy
     gap_pct = gap / price * 100.0
     per_g = lambda u: u / 31.1034768 * fx
@@ -102,14 +140,14 @@ def entry_summary(price, fx=3.75):
         'margin-bottom:6px">WHEN TO BUY</div>'
         '<div style="font-size:17px;font-weight:700;color:%s;margin-bottom:7px">%s</div>'
         '<div style="font-size:13.5px;color:#444;line-height:1.6">'
-        'Gold is <b>$%s</b> (%s SAR a gram for 24k metal). The first buy level is '
+        'Gold is <b>$%s</b> (%s SAR a gram for 24k metal). %s '
         '<b>$%s</b> &mdash; %s SAR a gram &mdash; which is <b>%s%%</b> below today, '
         'a fall of $%s an ounce.<br>'
         'If it never falls that far and instead runs above <b>$%s</b>, do not chase it. '
         'If it falls below <b>$%s</b>, stop buying altogether.'
         '</div></div>'
         % (colour, colour, e(verdict),
-           format(price, ",.0f"), format(per_g(price), ",.2f"),
+           format(price, ",.0f"), format(per_g(price), ",.2f"), which,
            format(buy, ",.0f"), format(per_g(buy), ",.2f"),
            format(gap_pct, ".1f"), format(gap, ",.0f"),
            format(chase, ",.0f"), format(stop, ",.0f")))

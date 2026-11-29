@@ -60,20 +60,22 @@
   },
   "manual": {
     "oracle_cds_bp": {
-      "value": 304.0,
+      "value": 356.0,
       "asof": "2026-11-27",
       "label": "Oracle 5y CDS",
       "unit": "bp",
-      "note": "No free feed. Reported 288-320bp late Nov 2026. Trigger for scenario B is 400bp.",
-      "source": "press reports"
+      "note": "No free feed. Record high, reported by Reuters via S&P Global Market Intelligence and by CNBC on 25-27 Nov 2026. Trigger for scenario B is 400bp.",
+      "source": "Reuters / S&P Global Market Intelligence",
+      "max_age_days": 7
     },
     "coreweave_2031_yield": {
-      "value": 17.9,
+      "value": 17.91,
       "asof": "2026-11-26",
       "label": "CoreWeave 2031 bond yield",
       "unit": "%",
-      "note": "Weakest link in AI financing. Above 20% signals real distress.",
-      "source": "press reports"
+      "note": "No free feed. 9% notes due Oct 2031 at 74.23 cents, yield 17.91%, Tradeweb data via Reuters.",
+      "source": "Tradeweb via Reuters",
+      "max_age_days": 7
     },
     "cb_buying_tonnes_q": {
       "value": 321,
@@ -81,15 +83,8 @@
       "label": "Central bank buying, latest quarter",
       "unit": "t",
       "note": "Q3 2026, +42% YoY. WGC publishes quarterly. Below 250t and the floor thesis weakens.",
-      "source": "World Gold Council"
-    },
-    "gld_tonnes": {
-      "value": 1031,
-      "asof": "2026-11-24",
-      "label": "GLD holdings",
-      "unit": "t",
-      "note": "US ETF selling pressure. Stabilisation here lifts the ceiling.",
-      "source": "SPDR"
+      "source": "World Gold Council",
+      "max_age_days": 120
     }
   },
   "baseline": {

@@ -979,6 +979,58 @@ def check_alert_levels_agree(doc, snap, r):
              % len(probes))
 
 
+def check_manual_not_stale(doc, snap, r):
+    """A number typed in by hand goes off, and nothing tells you.
+
+    Oracle's 5-year CDS sat on the page at 304bp for days while Reuters,
+    CNBC and S&P Global all had it at a record 356bp. It feeds the
+    scenario engine, so the forecast the owner reads was wrong too:
+    correcting it moved the headline scenario from 45% to 58%. Each
+    hand-entered figure now carries how fast it actually moves.
+    """
+    from datetime import date, datetime
+    manual = snap.get("manual") or {}
+    today = datetime.now().date()
+    stale, undated = [], []
+    for key, m in manual.items():
+        if not isinstance(m, dict) or m.get("value") is None:
+            continue
+        asof = m.get("asof")
+        if not asof:
+            undated.append(key)
+            continue
+        try:
+            age = (today - date.fromisoformat(str(asof)[:10])).days
+        except ValueError:
+            undated.append(key)
+            continue
+        budget = int(m.get("max_age_days") or 21)
+        if age > budget:
+            stale.append("%s is %d days old (budget %d)"
+                         % (m.get("label") or key, age, budget))
+    if undated:
+        r.fail("a hand-entered figure has no date on it", ", ".join(undated))
+        return
+    # No orphans. A hand-entered figure that nothing reads and nothing
+    # shows is a second, contradictory answer waiting to be found:
+    # manual.gld_tonnes sat at 1031 while the page read 1022.1 live.
+    txt = _text(doc)
+    orphans = [(m.get("label") or k) for k, m in manual.items()
+               if isinstance(m, dict) and m.get("value") is not None
+               and (m.get("label") or k) not in txt]
+    if orphans:
+        r.fail("a hand-entered figure is published but shown nowhere",
+               ", ".join(orphans) + " - either show it or delete it")
+        return
+    if stale:
+        # A warning, not a failure: freezing the whole site over an ageing
+        # footnote would be worse than showing it with its date attached.
+        r.warn("hand-entered figure past its shelf life", "; ".join(stale))
+        return
+    r.ok("all %d hand-entered figures are dated and within budget"
+         % len(manual))
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -1167,6 +1219,7 @@ def run(doc, snap):
     check_brent_contract(doc, snap, r)
     check_one_gold_basis(doc, snap, r)
     check_alert_levels_agree(doc, snap, r)
+    check_manual_not_stale(doc, snap, r)
     return r
 
 

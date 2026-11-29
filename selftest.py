@@ -655,6 +655,67 @@ CORE_SOURCES = (
 )
 
 
+def check_call_visible_and_consistent(doc, snap, r):
+    """The call must be findable, and quoted the same way wherever it appears.
+
+    The forecast first shipped as its own section 40% down the page, directly
+    under a near-identically named engine section that printed the same four
+    scenarios. The user's verdict was "i dont see your prediction", which was
+    fair: it read as a duplicate, not a call. There is now one scenario
+    section plus a summary card at the top, and this proves the card exists,
+    sits near the top, links somewhere real, and that every percentage
+    printed anywhere on the page is the engine's own number.
+    """
+    post = snap.get("posterior") or {}
+    if not post:
+        r.warn("no posterior, so no call to check", "")
+        return
+    i = doc.find("MY CALL")
+    if i < 0:
+        r.fail("the call summary card is missing from the top of the page",
+               "the full section alone was too easy to miss")
+        return
+    pos = i / float(len(doc)) * 100.0
+    if pos > 15:
+        r.fail("the call summary card has drifted down the page",
+               "it is %.0f%% down; it belongs in the first screen" % pos)
+        return
+    m = re.search(r'href="#(s-what-i-think[^"]*)"', doc)
+    if not m:
+        r.fail("the call card does not link to the full call", "")
+        return
+    if ('id="%s"' % m.group(1)) not in doc:
+        r.fail("the call card links to an anchor that does not exist",
+               "#" + m.group(1))
+        return
+    plain = snap.get("scenarios_plain") or {}
+    txt = _text(doc)
+    checked = 0
+    for k, d in plain.items():
+        nm = d.get("name")
+        want = post.get(k)
+        if not nm or want is None:
+            continue
+        for found in re.findall(r"(\d{1,3}(?:\.\d)?)%\s*" + re.escape(nm),
+                                txt):
+            checked += 1
+            if abs(float(found) - want) > 0.5:
+                r.fail("a scenario is quoted at two different odds",
+                       "%s shown as %s%%, engine says %.1f%%"
+                       % (nm, found, want))
+                return
+    if checked < len(post):
+        r.fail("the scenarios are not all printed with their odds",
+               "found %d labelled percentages for %d scenarios"
+               % (checked, len(post)))
+        return
+    lead = max(post, key=post.get)
+    r.ok("the call is on the first screen (%.0f%% down), links to its full "
+         "section, and all %d quoted odds agree (lead %s at %.0f%%)"
+         % (pos, checked, (plain.get(lead) or {}).get("name", lead),
+            post[lead]))
+
+
 def check_evidence_not_double_counted(doc, snap, r):
     """One story measured three ways must not count as three stories.
 
@@ -1611,6 +1672,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
     check_call_dated_and_fresh(doc, snap, r)
     check_browser_levels_match_config(doc, snap, r)

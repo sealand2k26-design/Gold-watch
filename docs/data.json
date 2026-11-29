@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 12:36:22 UTC",
+ "generated": "2026-11-29 13:32:09 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -244,7 +244,7 @@
    "value": 3.88
   },
   "fedodds": {
-   "asof": "2026-11-29T12:36:19Z",
+   "asof": "2026-11-29T13:32:07Z",
    "each": {
     "futures": 98.6,
     "kalshi": 96.0,
@@ -258,7 +258,7 @@
    "value": 96.2
   },
   "fxlive": {
-   "asof": "2026-11-29T12:36:20Z",
+   "asof": "2026-11-29T13:32:07Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -293,7 +293,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T12:36:20Z",
+   "asof": "2026-11-29T13:32:08Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -492,7 +492,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T12:36:21Z",
+   "asof": "2026-11-29T13:32:08Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -550,7 +550,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T12:36:22Z",
+    "asof": "2026-11-29T13:32:08Z",
     "each": [
      {
       "rows": {
@@ -583,7 +583,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T12:36:22Z",
+    "asof": "2026-11-29T13:32:08Z",
     "each": [
      {
       "rows": {
@@ -638,7 +638,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T12:36:20Z",
+   "asof": "2026-11-29T13:32:08Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -658,7 +658,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T12:36:19Z",
+   "asof": "2026-11-29T13:32:07Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -674,7 +674,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T12:36:20Z",
+   "asof": "2026-11-29T13:32:07Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -703,11 +703,11 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-29T12:36:19Z",
-   "change_pct": -0.14
+   "asof": "2026-11-29T13:32:07Z",
+   "change_pct": 0.02
   },
   "spotsess": {
-   "asof": "2026-11-29T12:36:19Z",
+   "asof": "2026-11-29T13:32:07Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -716,21 +716,21 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T12:36:20Z",
+   "asof": "2026-11-29T13:32:07Z",
    "n_ok": 3,
-   "price": 3644.4,
+   "price": 3649.64,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3644.4
+     "price": 3649.64
     },
     {
      "name": "Kraken XAUT",
-     "price": 3642.75
+     "price": 3648.05
     },
     {
      "name": "OKX PAXG",
-     "price": 3647.7
+     "price": 3653.6
     }
    ]
   },
@@ -757,7 +757,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T12:36:20Z",
+   "inr_asof": "2026-11-29T13:32:07Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -924,7 +924,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": -96,
+    "in_mins": -152,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
@@ -1194,21 +1194,29 @@
  "scenarios_plain": {
   "A": {
    "blurb": "Inflation won't come down, so the Fed keeps raising rates",
+   "colour": "#f85149",
+   "end2027": 3100,
    "gold": "Gold grinds down to roughly $3,000\u20133,400 and stays there for months",
    "name": "Prices stay hot"
   },
   "B": {
    "blurb": "AI company debts start failing and drag the economy down",
+   "colour": "#3fb950",
+   "end2027": 5000,
    "gold": "Gold drops to about $3,200 first \u2014 then jumps to $4,500\u20135,500",
    "name": "The AI bubble bursts"
   },
   "C": {
    "blurb": "A couple more rate rises, then the Fed stops",
+   "colour": "#58a6ff",
+   "end2027": 4400,
    "gold": "Gold drifts $3,400\u20134,000, then recovers to $4,200\u20134,600 late next year",
    "name": "Things slowly calm down"
   },
   "D": {
    "blurb": "Government borrowing costs spiral and spook the market",
+   "colour": "#f0b429",
+   "end2027": 5200,
    "gold": "Gold spikes above $5,000 no matter what the Fed does",
    "name": "US debt scare"
   }

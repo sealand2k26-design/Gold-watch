@@ -2105,7 +2105,13 @@ def build_snapshot():
         "plain": plain_summary(indicators, posterior,
                                track_forecast(gold_price, cfg), cfg),
         "plain_labels": PLAIN_LABELS,
-        "scenarios_plain": SCENARIOS_PLAIN,
+        # Plain-English names, carrying the colour and the end-2027 target
+        # from the technical definitions so one scenario has one identity
+        # wherever it is rendered.
+        "scenarios_plain": {
+            k: dict(v, colour=SCENARIOS.get(k, {}).get("colour", "#777"),
+                    end2027=SCENARIOS.get(k, {}).get("end2027"))
+            for k, v in SCENARIOS_PLAIN.items()},
     }
 
 

@@ -115,6 +115,51 @@ def entry_summary(price, fx=3.75):
            format(chase, ",.0f"), format(stop, ",.0f")))
 
 
+def call_card(posterior, scen_defs, spot):
+    """A short version of the call, high on the page.
+
+    The full write-up sits a third of the way down and the user said,
+    fairly, that he could not see it. This is the one-breath version with
+    a link to the rest.
+    """
+    if not posterior:
+        return ""
+    try:
+        import outlook as _o
+    except Exception:
+        return ""
+    lead = max(posterior, key=posterior.get)
+    d = (scen_defs or {}).get(lead) or {}
+    end = [m for _p, _l, _h, m, _w in _o.PATH][-1]
+    low = min(_o.PATH, key=lambda x: x[3])
+    pct = ((end - spot) / spot * 100.0) if spot else 0.0
+    rows = ""
+    for k in sorted(posterior, key=lambda x: -posterior[x]):
+        dd = (scen_defs or {}).get(k) or {}
+        rows += ('<span style="display:inline-block;margin:0 14px 4px 0;'
+                 'white-space:nowrap"><b style="color:%s">%.0f%%</b> '
+                 '<span style="color:#444">%s</span></span>'
+                 % (dd.get("colour", "#777"), posterior[k],
+                    e(dd.get("name", k))))
+    return (
+        '<div style="border:2px solid #4a4a4a;border-radius:10px;'
+        'padding:18px 20px;margin-bottom:26px;background:#fafaf7">'
+        '<div style="font-size:10.5px;letter-spacing:2px;color:#4a4a4a;'
+        'font-weight:700;margin-bottom:7px">MY CALL &middot; WRITTEN %s</div>'
+        '<div style="font-size:16.5px;line-height:1.55;margin-bottom:10px">'
+        'I expect gold to fall further before it rises. I think the low of '
+        'this cycle prints near <b>$%s</b> in <b>%s</b>, and that gold ends '
+        '2027 around <b>$%s</b> &mdash; about <b>%+.0f%%</b> from here, and '
+        'deliberately below what the big banks are forecasting.</div>'
+        '<div style="font-size:13.5px;margin-bottom:9px">%s</div>'
+        '<div style="font-size:13px;color:#666">Most likely: <b>%s</b>. '
+        '<a href="#s-what-i-think-happens-next" style="color:#1a56b8">'
+        'Read the full call, the bank forecasts and what would prove it '
+        'wrong &rarr;</a></div></div>'
+        % (e(_o.CALL_DATE), format(low[3], ",.0f"), e(low[0]),
+           format(end, ",.0f"), pct, rows, e(d.get("name", lead))))
+
+
 def outlook_block(spot, posterior, priors, scen_defs):
     """Render the dated call against the ONE set of scenario weights.
 
@@ -2730,6 +2775,8 @@ def render(snap, news):
     <div id="actText" style="font-size:15.5px">%(atext)s</div>
   </div>
 
+  %(callcard)s
+
   %(reactive)s
 
   %(stale)s
@@ -2752,9 +2799,6 @@ def render(snap, news):
   <h2 style="font-size:19px;margin:0 0 6px">What's going on</h2>
   <div style="font-size:16px;font-weight:600;margin-bottom:12px">%(headline)s</div>
   <ul style="padding-left:20px;margin:0 0 30px;font-size:14.5px">%(lines)s</ul>
-
-  <h2 style="font-size:19px;margin:0 0 10px">What might happen next</h2>
-  <table style="width:100%%;border-collapse:collapse;margin-bottom:30px">%(scen)s</table>
 
   %(outlook)s
 
@@ -2829,7 +2873,12 @@ def render(snap, news):
         "stale": staleness_block(snap),
         "outlook": outlook_block(
             ((snap.get("indicators") or {}).get("spot") or {}).get("price"),
-            snap.get("posterior"), snap.get("priors"), snap.get("scenarios")),
+            snap.get("posterior"), snap.get("priors"),
+            snap.get("scenarios_plain") or snap.get("scenarios")),
+        "callcard": call_card(
+            snap.get("posterior"),
+            snap.get("scenarios_plain") or snap.get("scenarios"),
+            ((snap.get("indicators") or {}).get("spot") or {}).get("price")),
         "missing": missing_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),

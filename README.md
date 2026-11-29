@@ -141,7 +141,7 @@ precisely so a stale number can't quietly masquerade as a live one.
 
 ## The build refuses to publish a broken page
 
-`selftest.py` runs on the finished HTML **before** it is written. Fifteen checks,
+`selftest.py` runs on the finished HTML **before** it is written. 35 checks,
 including:
 
 * the shop price must read the same in the live box, the shop table, the
@@ -152,6 +152,12 @@ including:
 * every dollar level in the plan must convert correctly to riyals a gram
 * anything typed in by hand must be labelled as such, with its date
 * the chart must stay inside its own frame and run forwards in time
+* the page and the alert emails must agree at every single price, including
+  exactly on a threshold
+* a hand-entered number must carry a date, a shelf life, and must actually
+  appear on the page - a value nobody shows is a second, contradictory answer
+* if a source does not answer, the page must say which one and carry on; only
+  a missing gold price, or several sources dying at once, stops the build
 
 If a hard check fails the build stops and **the previous page stays up**. A
 stale page that is correct beats a fresh page that is wrong.

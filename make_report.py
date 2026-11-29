@@ -1507,7 +1507,8 @@ EXPECTED_FEEDS = {
     "dxy":       ["US dollar index"],
     "silver":    ["Silver"],
     "ndx":       ["Nasdaq 100"],
-    "gldetf":    ["GLD gold ETF"],
+    "gld":       ["GLD gold ETF"],
+    "gldt":      ["Gold held by the GLD trust"],
     "orcl":      ["Oracle share price"],
     "nvda":      ["Nvidia share price"],
     "retail":    ["Sona Gold shop rates", "Shop counter rate, 24k"],
@@ -1545,11 +1546,13 @@ def missing_block(snap):
         'color:#9a6b2f;font-weight:700;margin-bottom:3px">'
         'Could not reach %d source%s this time</div>'
         '<div style="font-size:13px;color:#555;line-height:1.5">'
-        '%s did not answer when this page was built, so %s figures are '
-        'missing below. Everything else on the page is current. '
+        '%s did not answer when this page was built, so %s. '
+        'Everything else on the page is current. '
         'It will try again within the hour.</div></div>'
         % (len(gone), "" if len(gone) == 1 else "s",
-           e(", ".join(gone)), "that" if len(gone) == 1 else "those"))
+           e(", ".join(gone)),
+           "that figure is missing below" if len(gone) == 1
+           else "those figures are missing below"))
 
 
 def staleness_block(snap):

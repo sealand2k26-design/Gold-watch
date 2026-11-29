@@ -644,6 +644,78 @@ CORE_SOURCES = (
 )
 
 
+def check_readme_count_honest(doc, snap, r):
+    """The README must not advertise a number of checks it no longer has.
+
+    It claimed "Fifteen checks" while the gate actually ran thirty-four. A
+    previous round tried to bump it with a search for digits and silently
+    matched nothing, so the wrong number survived several rounds of being
+    reported as fixed. Count the checks and compare.
+    """
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "README.md")
+    if not os.path.exists(path):
+        r.warn("no README to cross-check", "")
+        return
+    txt = open(path, encoding="utf-8").read()
+    m = re.search(r"(\d+)\s+checks", txt)
+    if not m:
+        r.warn("README does not state a check count", "")
+        return
+    claimed = int(m.group(1))
+    try:
+        import inspect
+        # Count every check function run() calls. Matching only the
+        # "(doc, snap, r)" signature missed the nine that take "(doc, r)"
+        # and produced a confidently wrong 26.
+        actual = len(set(re.findall(r"(check_\w+)\s*\(",
+                                    inspect.getsource(run))))
+    except Exception:
+        actual = 0
+    if not actual:
+        r.warn("cannot count checks to compare", "")
+        return
+    if claimed != actual:
+        r.fail("README advertises the wrong number of checks",
+               "says %d, the gate runs %d" % (claimed, actual))
+        return
+    r.ok("README check count matches the gate (%d)" % actual)
+
+
+def check_watchlist_keys_real(doc, snap, r):
+    """A watched feed name that never exists is a typo, not an outage.
+
+    The outage banner was keyed on "gldetf". No such indicator exists - the
+    real ones are "gld" and "gldt" - so the page told the owner GLD had not
+    answered on every single build, while the sources table showed the
+    tonnage sitting there perfectly fresh. A warning that fires always is
+    worse than no warning: it teaches the reader to ignore the real one.
+
+    A feed that genuinely fails still leaves its key behind as an empty
+    dict. A key that is absent entirely was never written by anything, so
+    it can only be a name that does not exist.
+    """
+    try:
+        import make_report as _mr
+        watch = getattr(_mr, "EXPECTED_FEEDS", None)
+    except Exception:
+        watch = None
+    if not watch:
+        r.warn("no feed watchlist to verify", "")
+        return
+    ind = (snap or {}).get("indicators") or {}
+    if not ind:
+        r.warn("no indicators to check the watchlist against", "")
+        return
+    ghosts = [k for k in watch if k not in ind]
+    if ghosts:
+        r.fail("the outage banner watches a feed that does not exist",
+               "%s - never written by anything, so the banner would cry "
+               "wolf on every build" % ", ".join(sorted(ghosts)))
+        return
+    r.ok("all %d watched feeds are real indicator keys" % len(watch))
+
+
 def check_sources_present(doc, snap, r):
     """The page must not quietly lose data sources it is supposed to carry.
 
@@ -1257,6 +1329,8 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_readme_count_honest(doc, snap, r)
+    check_watchlist_keys_real(doc, snap, r)
     check_sources_present(doc, snap, r)
     check_shop_traced(doc, snap, r)
     check_fed_odds_consistent(doc, snap, r)

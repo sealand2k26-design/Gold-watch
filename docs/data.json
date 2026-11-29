@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 16:57:14 UTC",
+ "generated": "2026-11-29 17:36:13 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -245,7 +245,7 @@
   },
   "fedodds": {},
   "fxlive": {
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:11Z",
    "inr": 92.9711,
    "n_ok": 3,
    "n_tried": 3,
@@ -280,7 +280,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:12Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -479,7 +479,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:11Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -537,7 +537,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T16:57:14Z",
+    "asof": "2026-11-29T17:36:13Z",
     "each": [
      {
       "rows": {
@@ -570,7 +570,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T16:57:14Z",
+    "asof": "2026-11-29T17:36:13Z",
     "each": [
      {
       "rows": {
@@ -625,7 +625,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:12Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -645,7 +645,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T16:57:12Z",
+   "asof": "2026-11-29T17:36:11Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -661,7 +661,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:11Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -690,11 +690,11 @@
    "spread_usd": 1.02
   },
   "spotchg": {
-   "asof": "2026-11-29T16:57:12Z",
-   "change_pct": 0.15
+   "asof": "2026-11-29T17:36:11Z",
+   "change_pct": 0.13
   },
   "spotsess": {
-   "asof": "2026-11-29T16:57:12Z",
+   "asof": "2026-11-29T17:36:11Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -703,21 +703,21 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T16:57:13Z",
+   "asof": "2026-11-29T17:36:11Z",
    "n_ok": 3,
-   "price": 3654.79,
+   "price": 3653.76,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3654.79
+     "price": 3653.76
     },
     {
      "name": "Kraken XAUT",
-     "price": 3652.85
+     "price": 3652.95
     },
     {
      "name": "OKX PAXG",
-     "price": 3658.8
+     "price": 3657.5
     }
    ]
   },
@@ -744,7 +744,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T16:57:13Z",
+   "inr_asof": "2026-11-29T17:36:11Z",
    "usdinr": 92.9711,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -911,7 +911,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": -357,
+    "in_mins": -396,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
@@ -1016,6 +1016,11 @@
   ],
   "wires": [
    {
+    "link": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQWU1tQ1dtUFdyRTVQMmt4V0NUUEMwT19PTnVIcE5xd1ZaSjNrWDYzay1uejNFNUhaX0dOaWNxQUx0X3ZZNlZrR2ZXdHdiUnluYm4tYlhaeU4wUFRnRnVPb0FzS3lMWnY5UXNwbWtDdENCOWF6eHV4Sl96RDQtNVRxQ2lRUmZhOGFRSjRQYm1mN3NnTnVfaFRXU2VfT25XVGd6Sk5fdnd6TW5ablpPZHV5b1ZPd1Vjd0VTbWc?oc=5",
+    "published": "Sat, 28 Nov 2026 13:01:03 GMT",
+    "title": "Citi Cuts Brent Forecasts as U.S.-Iran MoU Points to Strait of Hormuz Flow Normalization - EnergyNow.com"
+   },
+   {
     "link": "https://news.google.com/rss/articles/CBMiugFBVV95cUxQcWxmVFBNU0ZLZnRlbVNTMVhtWkEwTVJ4TlNRM2xVVERuRFdkN00zeVNwRHpncmJrTzZOdk5fbVlRYm56UWpKQzVqX1BPYTVmQmN4clZmWnB3UFI3dFE2a3RIeEFwWGtxTWh3cmRFLXk5TDNGY3FqelowUERFNFJScU5hYzRScEsyM2JHS2V1LTVxbDVwQjBBbDdVcFlXRV9HNjlJZ080anYxNGEzZmNRdU1tU3E4OEg2dHc?oc=5",
     "published": "Sat, 28 Nov 2026 05:46:10 GMT",
     "title": "BofA sees gold struggling to hold $4,000 as Iran war oil shock keeps Fed hawkish - investingLive"
@@ -1031,14 +1036,14 @@
     "title": "6 Reasons Why Gold Price Is Still Falling - BeInCrypto"
    },
    {
+    "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxQcm51RHFTMGNQcnB2aFl5bjNQQzFXUVVHckh1eW1IVktpM0lfaXlCQ2p6RF9nYWxkajlxb2R2V0lkRi1FNnljalUwMlhaU2FFT2dCUDBwem9tVG14Y1FXZGVKbWJvSm0xNlVVZ1BwdTItWnJkOTF3TnFTU2FQLWZibmhXRXlnX2RJY25leTB2ekVVUHZMZS1zbjBhWkNJLWs?oc=5",
+    "published": "Fri, 27 Nov 2026 08:00:00 GMT",
+    "title": "Oil (USCrude) Price Forecast for Today, Tomorrow, Next Week, and Next 30 Days - LiteFinance"
+   },
+   {
     "link": "https://news.google.com/rss/articles/CBMirgFBVV95cUxNX0xRR19WY01QTTBMMTAxWHVMSUZEUzRtWnJ4QTNYN0RXNXRrOWE1OGZWVGZjcHpJY3hkOEc2dmw4QnM2SGw5M2ZVWGkwSm5UWjZHRk41ZjlISlJtYU9PNlExRURpNWdZSmNTaUZIZ1dhNm9pdklxYmFQVzVYb0g2dE1Za1BjRmFMQUc4V3U0dndCTWhVNC1tcjNTT3NJVzVqcVl3dmdHNWpQTklFV3c?oc=5",
     "published": "Thu, 26 Nov 2026 13:34:30 GMT",
     "title": "Soybeans climb, oil surges and gold loses its shine: What's next for farmers? - AgroLatam"
-   },
-   {
-    "link": "https://news.google.com/rss/articles/CBMib0FVX3lxTFBBeUpJY29WVEw0MWowblRfOFRNZ0xpRkhRV0s4bTh0dDJqTFVYSVN2SFRDa21wSUxqRE9TTjBTSV9wcDVJVm1WeEo1U2FSZnpXVWlqNENzeEplN3MxanlSRXRMLVlkNm5veEZHelRQOA?oc=5",
-    "published": "Thu, 26 Nov 2026 13:15:29 GMT",
-    "title": "Gold Price Forecast Today: Fed Hike Fallout, INR Rates - CoinDCX"
    },
    {
     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9pMFJJRFZ0LVl5UHRWTkJPeGFpRkdzeUQxVVo5YlNDYncwSWJXR3VCUVdGaDZOVFVialZIcnU5Rkx6eVdQaktDZXZybjRBVzlDMUVuTA?oc=5",
@@ -1049,11 +1054,6 @@
     "link": "https://news.google.com/rss/articles/CBMiwgFBVV95cUxNd2RjT2JadEU4U2dETV94OG43V0ZnZElweC1GeElfVUkzemF2RU5Yb3ZaVDVUeWFmeDhva0Ntb3JrR2NlcmlteWdja3JadnpCNFp3eXRmR0U3Z1JtaXBpLW9NWllTWTJyeW9Sc1lVNFBmS1FVWlgzMnVHdExvR0hrU1liVVNvaExYbWE3SUszRFdSNl9nTURIU3dKei1LU3dhanFmTmV0aTBOOFFxekY5OW5zSS1sX3IxR1R6MV9kbzRCUQ?oc=5",
     "published": "Wed, 25 Nov 2026 22:13:37 GMT",
     "title": "Stock Market Today (Nov 25, 2026): Nasdaq Trims Losses, Gold Price Falls, Brent Oil $91 - Eurasia Business News"
-   },
-   {
-    "link": "https://news.google.com/rss/articles/CBMi6wFBVV95cUxNZjMxUFlyX1VhUTJkU0I5azVGbF9qOUlMa0xtNTNVc0pnU1oxR05yZDRITDZteWxKb3I5c2ZnWjh2bHprTGRRWDRwQkVKVnd2NDFSWHl6T2M2ODNnTkVkOGdRY2VPQ05nbEVOdEVoclcxVjhBUHFwS1NKdUNteENMcVdJMzlYYlFSVHJyV3pzcm1BYUs4c1pQY0dxaWN0T1ZzZGZEQnpkUG9tZWdxbm9pZXdEcnhzdU5rV182c0J5NDNoeThSYjk4dnEwZXNjMTVSOVFxRHRyRTg0UGVUblJRV0RiWmJ6bEVwcDY00gHyAUFVX3lxTE02WlJzVGNUX1FrLVBQT2R5RnZXV213TUNocTZMRW9rZnljZ1lwaHJVRlVOc2NfaDZFcGl5bVV1c01Idmk4Y3VOd1pobDFkbTlhaXhOSHNCNFpteE04MkZBcmhTWkJqOFQzc2FoSTM0eG9ZX0pJS3NaU0hvLUNNV1FpaFJFaGVJcUdxVFhVNkgwQ1RSU2Y1QU9laF9iaGZaUlEtbHhhV3BUUDh3WjltcnI3VWZLcTUxUmNhb3pvdFQ5Q1l0YnhCU2l6MGZ2UUtUT3JBZzNBcjc3M1pIMTQyV2l0YXduZGJYSk1WMkYzcGpjZ0t3?oc=5",
-    "published": "Wed, 25 Nov 2026 08:39:34 GMT",
-    "title": "What is driving fall in gold, silver & crude oil? Fed rate hike fears weigh - BusinessLine"
    },
    {
     "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPenF6LTV0TWdncXg5WDBQNS1Dc2lSVEUwNmpsRzR0UGg4a0VOM21NN2hTNnN1Mk1fZDhmcWs1WU41UW9qcUFieEJnemYyRTdhZy1hakhLbHRXemltSTFVTnBFaEhLdDR5LTYyeElnTjBKdEVNeUFXRnFEQlh5bWllNU1vOEw3eHlaRXZBZzV1WlNXUWd6R3BHdmlTajdyZUJueU5vNTlCUmhvclZtLVRlamJyel9USGM?oc=5",

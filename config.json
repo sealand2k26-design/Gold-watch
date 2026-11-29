@@ -168,32 +168,35 @@
   ],
   "plan": {
     "who": "Retail saver - Eastern Province (Dammam / Khobar), Saudi Arabia",
-    "style": "Physical gold, bought in three parts. Not leveraged, not trading, not in a hurry.",
+    "style": "Starting from zero. Physical gold, bought in stages, not all at once. Not leveraged, not trading, not in a hurry.",
     "tranches": [
       {
         "n": 1,
         "status": "waiting",
-        "label": "First third",
-        "note": "Not bought yet. Nothing has been purchased - this plan has not started."
+        "label": "First buy",
+        "trigger_low": 3400,
+        "trigger_high": 3450,
+        "note": "The first slice. Buy when gold reaches $3,450 or below. You will be emailed the moment it does."
       },
       {
         "n": 2,
         "status": "waiting",
-        "label": "Second third",
-        "trigger_low": 3400,
-        "trigger_high": 3450,
-        "note": "Buy on a drop to $3,400-3,450, or after the 9 Dec Fed meeting if it sells off."
+        "label": "Second buy",
+        "trigger_low": 3300,
+        "trigger_high": 3350,
+        "note": "Only if it keeps falling - $3,300-3,350, or into any sell-off right after the 9 December Fed meeting."
       },
       {
         "n": 3,
         "status": "waiting",
-        "label": "Final third",
+        "label": "Final buy",
         "trigger_low": 0,
         "trigger_high": 0,
         "note": "Q1 2027, or earlier if the Fed signals it has stopped raising rates."
       }
     ],
     "rules": [
+      "Buy in three slices, not one. You will not pick the bottom, and you do not need to.",
       "Do not chase above $3,750. Paying up is how you turn a good plan into a bad one.",
       "Stop buying entirely below $3,268. That level means the thesis was wrong - preserve the cash.",
       "Missing a rally is not a loss. Buying the top is."

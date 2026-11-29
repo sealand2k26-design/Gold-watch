@@ -39,12 +39,12 @@ def rules(cfg):
             "id": "buy_second",
             "cmp": "below",
             "level": float(a.get("buy_second", 3450)),
-            "title": "Gold hit your second buy level",
+            "title": "Gold hit your first buy level",
             "body": ("Spot gold has fallen to **${price:,.2f}** an ounce, which is at or below "
-                     "your second-tranche level of ${level:,.0f}.\n\n"
+                     "your first buy level of ${level:,.0f}.\n\n"
                      "That is about **{sar:,.2f} SAR a gram** for 24k.\n\n"
-                     "Your plan says: buy the second third here. Nothing has to be done this "
-                     "minute - but this is the level you wrote down.\n\n"
+                     "The plan says: this is where the first slice goes in. Nothing has to be "
+                     "done this minute - but this is the level you were waiting for.\n\n"
                      "Check the page before acting: {url}"),
         },
         {
@@ -53,9 +53,9 @@ def rules(cfg):
             "level": float(a.get("invalidate", 3268)),
             "title": "Gold broke below your invalidation level",
             "body": ("Spot gold is **${price:,.2f}**, below the ${level:,.0f} line where the "
-                     "whole case for holding was supposed to be wrong.\n\n"
+                     "whole case for buying was supposed to be wrong.\n\n"
                      "That is about **{sar:,.2f} SAR a gram** for 24k.\n\n"
-                     "The plan says stop buying and reassess - do not average down through "
+                     "The plan says stop buying and reassess - do not keep buying down through "
                      "this level.\n\n{url}"),
         },
         {
@@ -66,7 +66,7 @@ def rules(cfg):
             "body": ("Spot gold is **${price:,.2f}**, above the ${level:,.0f} level where the "
                      "plan says not to buy more.\n\n"
                      "That is about **{sar:,.2f} SAR a gram** for 24k.\n\n"
-                     "This is not a sell signal. It means the remaining tranches wait.\n\n{url}"),
+                     "It means this is not the place to start buying. Wait for it to come back.\n\n{url}"),
         },
     ]
 

@@ -66,6 +66,55 @@ def _per_gram(usd_oz, fx=3.75):
         return None
 
 
+def entry_summary(price, fx=3.75):
+    """Answer the only question a first-time buyer is actually asking.
+
+    Everything here is computed from today's price and the config levels,
+    so it cannot drift out of date the way a typed-in sentence would.
+    """
+    cfg_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    try:
+        with open(cfg_path, encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except Exception:
+        return ""
+    al = cfg.get("alerts") or {}
+    buy = al.get("buy_second")
+    chase = al.get("dont_chase")
+    stop = al.get("invalidate")
+    if not (price and buy and chase and stop):
+        return ""
+    gap = price - buy
+    gap_pct = gap / price * 100.0
+    per_g = lambda u: u / 31.1034768 * fx
+    if price <= stop:
+        verdict, colour = "Do not buy. The plan is broken below $%s." % format(stop, ",.0f"), "#d6336c"
+    elif price <= buy:
+        verdict, colour = "This is the buy level. The plan says buy here.", "#2f9e44"
+    elif price >= chase:
+        verdict, colour = "Too high to start. Wait for it to come back.", "#e8a33d"
+    else:
+        verdict, colour = ("Not yet. Wait for $%s or below." % format(buy, ",.0f")), "#1a1a1a"
+    return (
+        '<div style="border:1px solid #e3e3e3;border-left:4px solid %s;border-radius:8px;'
+        'padding:13px 16px;margin:0 0 14px;background:#fff">'
+        '<div style="font-size:11px;letter-spacing:1.6px;color:#666;font-weight:700;'
+        'margin-bottom:6px">WHEN TO BUY</div>'
+        '<div style="font-size:17px;font-weight:700;color:%s;margin-bottom:7px">%s</div>'
+        '<div style="font-size:13.5px;color:#444;line-height:1.6">'
+        'Gold is <b>$%s</b> (%s SAR a gram for 24k metal). The first buy level is '
+        '<b>$%s</b> &mdash; %s SAR a gram &mdash; which is <b>%s%%</b> below today, '
+        'a fall of $%s an ounce.<br>'
+        'If it never falls that far and instead runs above <b>$%s</b>, do not chase it. '
+        'If it falls below <b>$%s</b>, stop buying altogether.'
+        '</div></div>'
+        % (colour, colour, e(verdict),
+           format(price, ",.0f"), format(per_g(price), ",.2f"),
+           format(buy, ",.0f"), format(per_g(buy), ",.2f"),
+           format(gap_pct, ".1f"), format(gap, ",.0f"),
+           format(chase, ",.0f"), format(stop, ",.0f")))
+
+
 def plan_block(price, basis_label="Today's price", fx=3.75,
                shop_name=None, shop_prem=None):
     """Render the user's own buying plan, measured against today's price.
@@ -148,6 +197,7 @@ def plan_block(price, basis_label="Today's price", fx=3.75,
 
     return (
         '<h2 style="font-size:19px;margin:0 0 4px">A suggested plan</h2><div style="border:1px solid #d9c38a;background:#fffdf4;border-radius:7px;padding:10px 13px;margin:0 0 12px;font-size:12.5px;color:#6b5a1f;line-height:1.55"><b>You have not told me that you own any gold, and nothing here says you do.</b> This is a suggested way to buy, not a record of anything you have done. Change any level you disagree with.</div>'
+        '%s'
         '<div style="color:#777;font-size:12.5px;margin-bottom:12px">%s<br>%s</div>'
         '%s'
         '<div style="color:#888;font-size:12px;margin:-2px 0 10px;line-height:1.5">'
@@ -161,7 +211,8 @@ def plan_block(price, basis_label="Today's price", fx=3.75,
         '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">'
         'BUYING IT IN SAUDI ARABIA</div>'
         '<ul style="padding-left:19px;margin:0;font-size:13.5px">%s</ul></div>'
-        % (e(plan.get("who", "")), e(plan.get("style", "")), "".join(cards),
+        % (entry_summary(price, fx), e(plan.get("who", "")),
+           e(plan.get("style", "")), "".join(cards),
            ((" &mdash; at %s today that is <b>+%s%%</b> on 24k" %
              (e(shop_name), format(shop_prem, ".1f")))
             if shop_name and shop_prem else ""),
@@ -2090,7 +2141,8 @@ def reactive_block(snap, cfg):
       t:'At $' + f(g,0) + ' gold is in the zone the plan was waiting for '
         + '($' + f(C.buy2,0) + ' or below). This is where the plan says to buy.'};
     if (g < C.chase) return {l:'HOLD \u2014 NOTHING TO DO', c:'#1a1a1a',
-      t:'$' + f(g,0) + ' sits inside the normal range. Nothing in the plan triggers here, so just wait. '
+      t:'$' + f(g,0) + ' sits inside the normal range and above the buying zone. '
+        + 'The plan\\'s first buy is at $' + f(C.buy2,0) + ' or below, so there is nothing to do yet. '
         + 'The next real decision point is the Fed meeting on 9 December.'};
     return {l:"DON'T CHASE IT", c:'#e8a33d',
       t:'At $' + f(g,0) + ' gold has run above the buying zone. Do not pile in here. '

@@ -653,6 +653,51 @@ CORE_SOURCES = (
 )
 
 
+def check_call_dated_and_fresh(doc, snap, r):
+    """The written call must carry its date and must not quietly rot.
+
+    Opinion ages differently from data. The rest of the page refreshes
+    itself every hour; a forecast written before a Fed meeting can be
+    flatly wrong the day after it and still sit there looking confident.
+    It must show its date, and past its shelf life the page must say so
+    rather than let the reader assume it is current.
+    """
+    import datetime as _dt
+    try:
+        import outlook as _o
+    except Exception:
+        r.warn("no outlook module to check", "")
+        return
+    txt = _text(doc)
+    if "What I think happens next" not in txt:
+        r.warn("no written call on the page", "")
+        return
+    if _o.CALL_DATE not in txt:
+        r.fail("the call is on the page without its date",
+               "expected %s to be shown" % _o.CALL_DATE)
+        return
+    try:
+        age = (_dt.date.today() - _dt.date.fromisoformat(_o.CALL_DATE)).days
+    except Exception:
+        r.fail("the call's date will not parse", _o.CALL_DATE)
+        return
+    if age < 0:
+        r.fail("the call is dated in the future", _o.CALL_DATE)
+        return
+    if age > _o.CALL_STALE_DAYS and "Treat it as history" not in txt:
+        r.fail("the call is past its shelf life and does not say so",
+               "%d days old, limit %d" % (age, _o.CALL_STALE_DAYS))
+        return
+    # every scenario weight must be a real probability
+    tot = sum(p for p, _n, _c, _b in _o.SCENARIOS)
+    if tot != 100:
+        r.fail("the scenario probabilities do not sum to 100",
+               "they sum to %d" % tot)
+        return
+    r.ok("the written call is dated %s (%d days old) and sums to 100%%"
+         % (_o.CALL_DATE, age))
+
+
 def check_browser_levels_match_config(doc, snap, r):
     """The thresholds baked into the page's JavaScript must be the config's.
 
@@ -1462,6 +1507,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_call_dated_and_fresh(doc, snap, r)
     check_browser_levels_match_config(doc, snap, r)
     check_no_unconfirmed_holding(doc, snap, r)
     check_no_silent_checks(doc, snap, r)

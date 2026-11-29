@@ -115,6 +115,122 @@ def entry_summary(price, fx=3.75):
            format(chase, ",.0f"), format(stop, ",.0f")))
 
 
+def outlook_block(spot):
+    """Render the dated call, the bank consensus and the falsifiers."""
+    try:
+        import outlook as _o
+    except Exception:
+        return ""
+    import datetime as _dt
+    try:
+        age = (_dt.date.today()
+               - _dt.date.fromisoformat(_o.CALL_DATE)).days
+    except Exception:
+        age = 0
+    stale = age > _o.CALL_STALE_DAYS
+
+    rows = ""
+    for per, lo, hi, mid, why in _o.PATH:
+        arrow = ""
+        if spot:
+            pct = (mid - spot) / spot * 100.0
+            # A rounded "-0%" reads as a fall. Anything inside half a
+            # percent is not a forecast of direction at all - say so.
+            if abs(pct) < 0.5:
+                arrow = "about where it is now"
+            else:
+                arrow = ("&#9650;" if pct > 0 else "&#9660;") + " "
+                arrow += "%+.0f%%" % pct
+        rows += (
+            '<tr><td style="padding:7px 8px;border-bottom:1px solid #eee;'
+            'font-weight:600;white-space:nowrap">%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;'
+            'font-variant-numeric:tabular-nums;white-space:nowrap">'
+            '$%s &ndash; $%s</td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;'
+            'font-weight:700;font-variant-numeric:tabular-nums;'
+            'white-space:nowrap">$%s<div style="font-size:11px;'
+            'font-weight:500;color:#777">%s</div></td>'
+            '<td style="padding:7px 8px;border-bottom:1px solid #eee;'
+            'font-size:12.5px;color:#555">%s</td></tr>'
+            % (e(per), format(lo, ",.0f"), format(hi, ",.0f"),
+               format(mid, ",.0f"), arrow, e(why)))
+
+    scen = ""
+    for pct, name, colour, body in _o.SCENARIOS:
+        scen += (
+            '<div style="border-left:4px solid %s;background:#fcfcfa;'
+            'border:1px solid #e8e8e8;border-left:4px solid %s;'
+            'border-radius:7px;padding:11px 14px;margin-bottom:9px">'
+            '<div style="font-weight:700;font-size:14.5px;margin-bottom:3px">'
+            '<span style="color:%s">%d%%</span> &nbsp;%s</div>'
+            '<div style="font-size:13px;color:#555;line-height:1.55">%s</div>'
+            '</div>' % (colour, colour, colour, pct, e(name), e(body)))
+
+    cons = ""
+    for who, px, note in _o.CONSENSUS:
+        gap = ""
+        if spot:
+            gap = "%+.0f%%" % ((px - spot) / spot * 100.0)
+        cons += (
+            '<tr><td style="padding:5px 8px;border-bottom:1px solid #f0f0f0">'
+            '%s</td>'
+            '<td style="padding:5px 8px;border-bottom:1px solid #f0f0f0;'
+            'text-align:right;font-variant-numeric:tabular-nums;'
+            'font-weight:600">$%s</td>'
+            '<td style="padding:5px 8px;border-bottom:1px solid #f0f0f0;'
+            'text-align:right;font-variant-numeric:tabular-nums;'
+            'color:#777;white-space:nowrap">%s</td>'
+            '<td style="padding:5px 8px;border-bottom:1px solid #f0f0f0;'
+            'font-size:12px;color:#777">%s</td></tr>'
+            % (e(who), format(px, ",.0f"), gap, e(note)))
+
+    trig = ""
+    for what, then, colour in _o.TRIGGERS:
+        trig += (
+            '<li style="margin-bottom:9px"><b style="color:%s">%s</b><br>'
+            '<span style="color:#555">%s</span></li>'
+            % (colour, e(what), e(then)))
+
+    warn = ""
+    if stale:
+        warn = ('<div style="background:#fff4e5;border:1px solid #e8c9a0;'
+                'border-radius:6px;padding:8px 11px;margin-bottom:10px;'
+                'font-size:12.5px;color:#9a6b2f">This call is %d days old '
+                'and was due to be rewritten after the December Fed '
+                'meeting. Treat it as history, not advice.</div>' % age)
+
+    return (
+        '<h2 style="font-size:19px;margin:0 0 4px">What I think happens next</h2>'
+        '<div style="color:#777;font-size:12.5px;margin-bottom:10px">'
+        'My own call, written down on %s so it can be marked wrong later. '
+        'This is a judgement, not a measurement &mdash; everything above '
+        'this section is data, this part is opinion.</div>'
+        '%s'
+        '<table style="width:100%%;border-collapse:collapse;margin-bottom:16px;'
+        'font-size:13.5px">'
+        '<tr style="font-size:11px;letter-spacing:.8px;color:#777;'
+        'text-transform:uppercase"><td style="padding:0 8px 5px">Period</td>'
+        '<td style="padding:0 8px 5px">Range</td>'
+        '<td style="padding:0 8px 5px">Central</td>'
+        '<td style="padding:0 8px 5px">Why</td></tr>%s</table>'
+        '<div style="font-size:13px;font-weight:700;margin:0 0 7px">'
+        'How it could play out</div>%s'
+        '<div style="font-size:13px;font-weight:700;margin:16px 0 7px">'
+        'What the big banks expect by the end of 2027</div>'
+        '<div style="overflow-x:auto"><table style="width:100%%;'
+        'border-collapse:collapse;font-size:13px;min-width:430px">%s</table></div>'
+        '<div style="font-size:12px;color:#777;margin:7px 0 0">Gathered '
+        '27&ndash;29 November 2026. Every one of them is above today&rsquo;s '
+        'price; the lowest is RBC at $4,225. My own number is deliberately '
+        'below the median of this list.</div>'
+        '<div style="font-size:13px;font-weight:700;margin:18px 0 7px">'
+        'What would prove this wrong</div>'
+        '<ul style="padding-left:19px;margin:0 0 30px;font-size:13.5px;'
+        'line-height:1.5">%s</ul>'
+        % (e(_o.CALL_DATE), warn, rows, scen, cons, trig))
+
+
 def plan_block(price, basis_label="Today's price", fx=3.75,
                shop_name=None, shop_prem=None):
     """Render the user's own buying plan, measured against today's price.
@@ -2587,6 +2703,8 @@ def render(snap, news):
   <h2 style="font-size:19px;margin:0 0 10px">What might happen next</h2>
   <table style="width:100%%;border-collapse:collapse;margin-bottom:30px">%(scen)s</table>
 
+  %(outlook)s
+
   <h2 style="font-size:19px;margin:0 0 10px">What's pushing the price around</h2>
   %(drivers)s
 
@@ -2656,6 +2774,8 @@ def render(snap, news):
         "local": local_block(snap),
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),
+        "outlook": outlook_block(
+            ((snap.get("indicators") or {}).get("spot") or {}).get("price")),
         "missing": missing_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),

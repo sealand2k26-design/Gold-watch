@@ -122,8 +122,9 @@
       "date": "2026-11-29",
       "label": "OPEC+ ministers meet",
       "utc": "11:00",
-      "why": "They set oil output for early 2027. Reuters reports a deal in principle to leave Q1 targets unchanged, so a rollover is already in the price - only a surprise moves oil. A cut would lift oil and inflation, which is bad for gold.",
-      "key": true
+      "why": "They set oil output for early 2027. Meetings run from 11:00 GMT, with the full 21-country ministerial expected around 13:00 GMT. Reuters reports a deal in principle to leave Q1 targets unchanged, so a rollover is already in the price - only a surprise moves oil. A cut would lift oil and inflation, which is bad for gold.",
+      "key": true,
+      "why_started": "Under way since 11:00 GMT. A decision is expected within hours. Reuters reported a deal in principle to leave Q1 2027 output unchanged; if that is what lands, oil and gold should barely move, because it was already priced in. This page reads the oil price fresh every hour, so the reaction will show up on its own."
     },
     {
       "date": "2026-11-30",

@@ -765,6 +765,45 @@ def event_calendar(cfg):
     return rows
 
 
+def _series_on_or_before(series, want_date, last_asof):
+    """Value of a daily series on a given date, counting back from its end.
+
+    Yahoo hands back closes without dates attached, so the only honest way
+    to line one up with a calendar day is to count backwards from the last
+    point, whose date we do know.
+    """
+    from datetime import date as _date, timedelta
+    try:
+        last = str(last_asof).split(" ")[0]
+        last = _date.fromisoformat(last)
+        want = _date.fromisoformat(str(want_date))
+    except (TypeError, ValueError):
+        return None
+    if want > last:
+        return None
+    # Walk back one trading day at a time, skipping weekends.
+    steps, cur = 0, last
+    while cur > want and steps < len(series):
+        cur -= timedelta(days=1)
+        if cur.weekday() < 5:
+            steps += 1
+    idx = len(series) - 1 - steps
+    if 0 <= idx < len(series):
+        return float(series[idx])
+    return None
+
+
+def _with_posterior(deltas, posterior, baseline):
+    """Attach the scenario-weight deltas, which need the engine's output."""
+    base = baseline.get("posterior", {}) or {}
+    deltas["posterior"] = {
+        k: {"base": base.get(k), "now": (posterior or {}).get(k),
+            "diff": round((posterior or {}).get(k, 0) - base.get(k, 0), 1)}
+        for k in ("A", "B", "C", "D")
+    }
+    return deltas
+
+
 def compute_deltas(indicators, posterior, baseline):
     """Change in every tracked value since the day the forecast was locked.
 
@@ -784,20 +823,35 @@ def compute_deltas(indicators, posterior, baseline):
         cur = (indicators.get(key) or {}).get(field.get(key, "value"))
         if cur is None or b is None:
             continue
+        # A change is only a change if both ends are the same thing. The oil
+        # baseline was captured off the generic Brent symbol, which points at
+        # a different contract from the one now displayed; subtracting one
+        # from the other invented a $2.94 move that never happened. Where the
+        # displayed series carries its own history, re-read the baseline date
+        # from that same series.
+        if key == "brent":
+            src = indicators.get("brent") or {}
+            hist = src.get("series") or []
+            if src.get("contract") and len(hist) >= 2:
+                rebased = _series_on_or_before(hist, baseline.get("date"),
+                                               src.get("asof"))
+                if rebased is not None:
+                    b = rebased
         diff = cur - b
+        # Negative zero is a rounding artefact, not a fall. It rendered as
+        # "-0.00 since 27 Nov", which reads as a decline that did not happen.
+        if abs(diff) < 5e-5:
+            diff = 0.0
+        _pct = (cur / b - 1) * 100 if (key in as_price and b) else None
+        if _pct is not None and abs(_pct) < 5e-3:
+            _pct = 0.0
         out[key] = {
             "base": round(b, 4),
             "now": round(cur, 4),
             "diff": round(diff, 4),
-            "pct": round((cur / b - 1) * 100, 2) if (key in as_price and b) else None,
+            "pct": round(_pct, 2) if _pct is not None else None,
         }
 
-    out["posterior"] = {
-        k: {"base": baseline.get("posterior", {}).get(k),
-            "now": posterior.get(k),
-            "diff": round(posterior.get(k, 0) - baseline.get("posterior", {}).get(k, 0), 1)}
-        for k in ("A", "B", "C", "D")
-    }
     out["_date"] = baseline.get("date")
     return out
 
@@ -1909,6 +1963,12 @@ def build_snapshot():
     for name, key, fn in macro_jobs:
         indicators[name] = cached(key, fn, ttl=TTL_MACRO) or {}
 
+    # Deltas first: the Brent re-basing needs that contract's own history,
+    # and the trim below throws it away. Computing them after the trim meant
+    # the re-base silently never ran and the stale cross-contract figure
+    # stayed on the page.
+    deltas = compute_deltas(indicators, None, cfg.get("baseline", {}))
+
     # trim heavy series out of everything but gold
     for k, v in indicators.items():
         if isinstance(v, dict):
@@ -1933,7 +1993,8 @@ def build_snapshot():
         "alerts": build_alerts(indicators, manual, gold_price, cfg),
         "thresholds": cfg["thresholds"],
         "baseline": cfg.get("baseline", {}),
-        "deltas": compute_deltas(indicators, posterior, cfg.get("baseline", {})),
+        "deltas": _with_posterior(deltas, posterior,
+                                  cfg.get("baseline", {})),
         "local": local_prices(indicators, cfg),
         "plain": plain_summary(indicators, posterior,
                                track_forecast(gold_price, cfg), cfg),

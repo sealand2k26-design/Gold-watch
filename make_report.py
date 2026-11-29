@@ -358,6 +358,19 @@ def _src_html(src):
     return out
 
 
+def _why_of(ev):
+    """The blurb that fits where the event actually is in time.
+
+    An event that has begun must stop describing itself as something that
+    is about to happen. The OPEC+ row would otherwise have spent the whole
+    afternoon saying a rollover "is already in the price - only a surprise
+    moves oil" about a meeting that had already decided.
+    """
+    if ev.get("started") and ev.get("why_started"):
+        return ev["why_started"]
+    return ev.get("why", "")
+
+
 def _vs_world(pct):
     """How the local shop band sits against the world price, in words.
 
@@ -686,7 +699,7 @@ def countdown_block(snap, news):
                  % (e(nxt.get("label", "")),
                     e("today at %s GMT" % nxt["utc"]) if nxt.get("utc")
                     and nxt.get("days") == 0 else e("on " + nxt.get("date", "")),
-                    e(_fill_live(nxt.get("why", ""), snap))))
+                    e(_fill_live(_why_of(nxt), snap))))
 
     return (
         '<div style="border:1px solid #e3d9b0;background:#fffdf5;border-radius:8px;'
@@ -717,7 +730,7 @@ def countdown_block(snap, news):
         '</script>'
         % (e(key.get("label", "")),
            ("%dd %dh" % (d, h)) if d else ("%dh %02dm" % (h, m)),
-           e(_fill_live(key.get("why", ""), snap)), other,
+           e(_fill_live(_why_of(key), snap)), other,
            int(when.timestamp()))
     )
 
@@ -2294,7 +2307,12 @@ def render(snap, news):
         chg = ""
         if isinstance(d, dict) and d.get("diff") is not None:
             try:
-                chg = ' <span style="color:#999;font-size:11.5px">(%+.2f since 27 Nov)</span>' % float(d["diff"])
+                _dv = float(d["diff"])
+                if abs(_dv) < 5e-3:
+                    _dv = 0.0
+                chg = (' <span style="color:#999;font-size:11.5px">'
+                       '(%s since 27 Nov)</span>'
+                       % ("no change" if _dv == 0.0 else "%+.2f" % _dv))
             except (TypeError, ValueError):
                 chg = ""
         shown = (("%+.1f%%" % fv) if drawdown
@@ -2329,7 +2347,7 @@ def render(snap, news):
             '<td style="padding:9px 10px;border-bottom:1px solid #eee">'
             '<b style="font-size:14px">%s</b><br>'
             '<span style="color:#666;font-size:12.5px">%s</span></td></tr>'
-            % (e(x.get("date")), e(when), e(x.get("label")), e(_fill_live(x.get("why", ""), snap)))
+            % (e(x.get("date")), e(when), e(x.get("label")), e(_fill_live(_why_of(x), snap)))
         )
     events = "".join(ev)
 

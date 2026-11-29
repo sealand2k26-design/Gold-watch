@@ -62,6 +62,11 @@ def main():
     safe(lambda: app.refresh_spot_daily(), None, "daily spot closes")
     safe(lambda: app.log_history(snap), None, "history log")
 
+    # The gate must be able to see everything the renderer saw. Without
+    # this, any check about the event calendar silently did nothing -
+    # it looked for snap["news"] and found no such key.
+    snap["news"] = news
+
     doc = make_report.render(snap, news)
 
     # Nothing is written until the page has checked itself. If a hard check

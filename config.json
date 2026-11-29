@@ -120,8 +120,25 @@
   "events": [
     {
       "date": "2026-11-29",
-      "label": "OPEC+ meeting",
-      "why": "Q1 2027 output targets. A cut lifts oil, hurts gold."
+      "label": "OPEC+ ministers meet",
+      "utc": "11:00",
+      "why": "They set oil output for early 2027. Reuters reports a deal in principle to leave Q1 targets unchanged, so a rollover is already in the price - only a surprise moves oil. A cut would lift oil and inflation, which is bad for gold.",
+      "key": true
+    },
+    {
+      "date": "2026-11-30",
+      "label": "January Brent expires",
+      "why": "The oil price quoted everywhere steps down to the February contract, about $4.60 lower. That is the contract changing, not oil getting cheaper."
+    },
+    {
+      "date": "2026-12-02",
+      "label": "US crude stockpiles",
+      "why": "Weekly EIA figures. A big build points to the 2027 oil surplus forecasters expect."
+    },
+    {
+      "date": "2026-12-08",
+      "label": "EIA oil outlook",
+      "why": "The US government's own Brent forecast for 2027. Cheaper oil eventually lets the Fed stop raising rates."
     },
     {
       "date": "2026-12-09",

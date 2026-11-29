@@ -809,6 +809,85 @@ def check_headlines_fresh(doc, snap, r):
              % (len(dates), dates[0].strip()[:17]))
 
 
+def check_next_event_is_next(doc, snap, r):
+    """The "next thing" box must name the soonest event, today included.
+
+    It filtered on status == "upcoming", which excludes today, so an OPEC+
+    meeting three hours away lost top billing to a Fed meeting ten days out.
+    """
+    from datetime import datetime, timezone
+    evs = [x for x in ((snap.get("news") or {}).get("events") or [])
+           if x.get("status") in ("upcoming", "today") and x.get("date")]
+    if not evs:
+        return
+    now = datetime.now(timezone.utc)
+
+    def at(ev):
+        hh, mm = 19, 0
+        if ev.get("utc"):
+            try:
+                hh, mm = (int(p) for p in str(ev["utc"]).split(":"))
+            except (TypeError, ValueError):
+                pass
+        return datetime.strptime(ev["date"], "%Y-%m-%d").replace(
+            hour=hh, minute=mm, tzinfo=timezone.utc)
+
+    future = sorted([x for x in evs if at(x) > now], key=at)
+    if not future:
+        return
+    soonest = future[0]
+    i = doc.find("Next thing that can move the price")
+    if i < 0:
+        r.fail("the next-event box is missing", "")
+        return
+    win = _text(doc[i:i + 1200])
+    names = [x.get("label", "") for x in future[:2] if x.get("label")]
+    if not any(n and n in win for n in names):
+        r.fail("the next-event box skips the soonest event",
+               "soonest is %s on %s; the box names none of %s"
+               % (soonest.get("label"), soonest.get("date"), names))
+        return
+    if re.search(r"\b0d 0h\b|-\d+d", win):
+        r.fail("the next-event countdown has run out", win[:90])
+        return
+    r.ok("next-event box leads with %s" % (names[0] if names else "?"))
+
+
+def check_brent_contract(doc, snap, r):
+    """Brent must be the contract the news is quoting, and say which.
+
+    Yahoo's generic symbol rolls early. On 27 Nov it returned the February
+    contract at 90.84 while every wire reported Brent settling at 95.44.
+    """
+    b = (snap.get("indicators") or {}).get("brent") or {}
+    px = b.get("price")
+    if px is None:
+        return
+    txt = _text(doc)
+    nxt = b.get("next_price")
+    if nxt is not None and abs(px / nxt - 1) * 100 > 2.0:
+        if not b.get("contract"):
+            r.fail("Brent is mid-roll but the contract is not named",
+                   "%.2f now vs %.2f next contract" % (px, nxt))
+            return
+        if b["contract"] not in txt:
+            r.fail("Brent contract not disclosed on the page",
+                   "indicator says %s, page never says so" % b["contract"])
+            return
+    shown = re.findall(r"Oil (?:is|has fallen to) \$([\d,]+)", txt)
+    for v in shown:
+        try:
+            got = float(v.replace(",", ""))
+        except ValueError:
+            continue
+        if abs(got - px) > 1.0:
+            r.fail("the summary quotes a different oil price",
+                   "indicator %.2f, summary $%s" % (px, v))
+            return
+    r.ok("Brent is the %s contract at %.2f, named on the page"
+         % (b.get("contract", "front"), px))
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -993,6 +1072,8 @@ def run(doc, snap):
     check_fed_odds_consistent(doc, snap, r)
     check_narrative_agrees(doc, snap, r)
     check_headlines_fresh(doc, snap, r)
+    check_next_event_is_next(doc, snap, r)
+    check_brent_contract(doc, snap, r)
     return r
 
 

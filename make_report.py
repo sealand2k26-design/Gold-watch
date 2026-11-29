@@ -637,29 +637,55 @@ def countdown_block(snap, news):
     without doing arithmetic in their head. Server-rendered first, so it is
     correct before any JavaScript runs.
     """
+    # "today" counts. An OPEC+ meeting three hours away is the next thing
+    # that can move the price; it was being skipped because only events
+    # dated after today were considered, so the box pointed at a Fed
+    # meeting ten days out while the real catalyst was the same morning.
     evs = [x for x in (news.get("events") or [])
-           if x.get("status") == "upcoming" and x.get("date")]
+           if x.get("status") in ("upcoming", "today") and x.get("date")]
     if not evs:
         return ""
     key = next((x for x in evs if x.get("key")), evs[0])
     nxt = evs[0]
 
+    def _at(ev):
+        """The event's own start time where it has one, else the US afternoon."""
+        hh, mm = 19, 0
+        if ev.get("utc"):
+            try:
+                hh, mm = (int(p) for p in str(ev["utc"]).split(":"))
+            except (TypeError, ValueError):
+                hh, mm = 19, 0
+        return datetime.strptime(ev["date"], "%Y-%m-%d").replace(
+            hour=hh, minute=mm, tzinfo=timezone.utc)
+
     try:
-        when = datetime.strptime(key["date"], "%Y-%m-%d").replace(
-            hour=19, minute=0, tzinfo=timezone.utc)          # FOMC lands ~19:00 UTC
+        when = _at(key)
     except Exception:                                        # noqa: BLE001
         return ""
+    # If the flagged event has already begun, fall through to the next one
+    # rather than printing a countdown that has run out.
+    if (when - datetime.now(timezone.utc)).total_seconds() <= 0:
+        later = [x for x in evs if _at(x) > datetime.now(timezone.utc)]
+        if not later:
+            return ""
+        key = next((x for x in later if x.get("key")), later[0])
+        nxt = later[0]
+        when = _at(key)
     secs = (when - datetime.now(timezone.utc)).total_seconds()
     if secs <= 0:
         return ""
     d = int(secs // 86400)
     h = int((secs % 86400) // 3600)
+    m = int((secs % 3600) // 60)
 
     other = ""
     if nxt is not key:
         other = ('<div style="font-size:12.5px;color:#777;margin-top:6px">'
-                 'Before that: <b>%s</b> on %s &mdash; %s</div>'
-                 % (e(nxt.get("label", "")), e(nxt.get("date", "")),
+                 'Before that: <b>%s</b>, %s &mdash; %s</div>' 
+                 % (e(nxt.get("label", "")),
+                    e("today at %s GMT" % nxt["utc"]) if nxt.get("utc")
+                    and nxt.get("days") == 0 else e("on " + nxt.get("date", "")),
                     e(_fill_live(nxt.get("why", ""), snap))))
 
     return (
@@ -671,7 +697,7 @@ def countdown_block(snap, news):
         'gap:10px;flex-wrap:wrap">'
         '<div style="font-size:16px;font-weight:700">%s</div>'
         '<div id="cdClock" style="font-family:ui-monospace,Menlo,monospace;'
-        'font-size:17px;font-weight:800;color:#8a7a3a">%dd %dh</div></div>'
+        'font-size:17px;font-weight:800;color:#8a7a3a">%s</div></div>'
         '<div style="font-size:13px;color:#555;margin-top:3px">%s</div>'
         '%s'
         '</div>'
@@ -689,7 +715,9 @@ def countdown_block(snap, news):
         'tick(); setInterval(tick,1000);'
         '})();'
         '</script>'
-        % (e(key.get("label", "")), d, h, e(_fill_live(key.get("why", ""), snap)), other,
+        % (e(key.get("label", "")),
+           ("%dd %dh" % (d, h)) if d else ("%dh %02dm" % (h, m)),
+           e(_fill_live(key.get("why", ""), snap)), other,
            int(when.timestamp()))
     )
 
@@ -812,6 +840,10 @@ def sources_block(snap):
             src = "median of %s independent feeds" % (v.get("n_ok") or "?")
         if key == "fedodds":
             src = v.get("source") or src
+        if key == "brent" and v.get("contract"):
+            # Say which contract. "Brent" means a different number the week
+            # the front one expires, and the page was quoting the far one.
+            src = "%s, %s contract" % (src, v["contract"])
         add(label, val, stamp, src, kind)
 
     # the exchange rates actually used, not the ones merely fetched
@@ -2283,7 +2315,14 @@ def render(snap, news):
     for x in news.get("events", []):
         if x.get("status") == "past":
             continue
-        when = "today" if x.get("days") == 0 else "in %s days" % x.get("days")
+        _dd = x.get("days")
+        when = ("today" if _dd == 0 else
+                "tomorrow" if _dd == 1 else "in %s days" % _dd)
+        if x.get("days") == 0 and x.get("utc"):
+            when = ("today, started %s GMT" if x.get("started")
+                    else "today at %s GMT") % x["utc"]
+            if x.get("local"):
+                when += " (%s your time)" % x["local"]
         ev.append(
             '<tr><td style="padding:9px 10px;border-bottom:1px solid #eee;white-space:nowrap">'
             '<b>%s</b><br><span style="color:#888;font-size:12px">%s</span></td>'

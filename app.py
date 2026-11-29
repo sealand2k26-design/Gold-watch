@@ -742,8 +742,25 @@ def event_calendar(cfg):
         except Exception:
             continue
         days = (d - today).days
-        rows.append({**e, "days": days,
-                     "status": "past" if days < 0 else ("today" if days == 0 else "upcoming")})
+        row = {**e, "days": days,
+               "status": "past" if days < 0 else
+                         ("today" if days == 0 else "upcoming")}
+        # An event happening today should say when, not just "today". The
+        # OPEC+ meeting sat on the page all morning with no clue whether it
+        # had already happened.
+        if row["status"] == "today" and e.get("utc"):
+            try:
+                hh, mm = (int(x) for x in str(e["utc"]).split(":"))
+                start = datetime.now(timezone.utc).replace(
+                    hour=hh, minute=mm, second=0, microsecond=0)
+                mins = (start - datetime.now(timezone.utc)).total_seconds() / 60.0
+                row["utc"] = "%02d:%02d" % (hh, mm)
+                row["local"] = "%02d:%02d" % ((hh + 3) % 24, mm)   # Riyadh, UTC+3
+                row["started"] = mins <= 0
+                row["in_mins"] = int(mins)
+            except (TypeError, ValueError):
+                pass
+        rows.append(row)
     rows.sort(key=lambda r: r["date"])
     return rows
 
@@ -1027,6 +1044,59 @@ DRIVER_BANDS = {
     "fedfunds": (2.5, 3.5),    # gold pays nothing, so a high policy rate bites
     "real10":   (1.0, 2.0),    # gold's direct competition, inflation-adjusted
 }
+
+
+BRENT_MONTH_CODE = "FGHJKMNQUVXZ"   # Jan..Dec, standard futures month codes
+
+
+def brent_front(rng="1y"):
+    """Brent at the price the newspapers are quoting today.
+
+    ICE Brent for a given month stops trading at the end of the month two
+    months earlier, so through November the January contract is the one
+    every headline means by "Brent". Yahoo's generic BZ=F symbol rolls to
+    the next contract early: on 27 November it returned 90.84, the February
+    contract, while Reuters, the WSJ and every wire reported Brent settling
+    at 95.44. Quoting the far contract as "Brent crude oil" understates the
+    price by the width of the curve - $4.60 that day - and makes the page
+    look wrong to anyone who has read the news.
+
+    So the contract is worked out from the calendar rather than taken on
+    trust, and the generic symbol is kept alongside it to disclose the roll.
+    """
+    now = datetime.now(timezone.utc)
+    m = now.month + 2
+    y = now.year + (m - 1) // 12
+    m = (m - 1) % 12 + 1
+    sym = "BZ%s%02d.NYM" % (BRENT_MONTH_CODE[m - 1], y % 100)
+    generic = None
+    try:
+        generic = yahoo("BZ=F", rng)
+    except Exception:
+        generic = None
+    try:
+        front = yahoo(sym, rng)
+    except Exception:
+        front = None
+    # Never let the dated symbol invent a price: if it is missing or looks
+    # nothing like the generic one, fall back rather than publish a guess.
+    if not front or front.get("price") is None:
+        if generic:
+            generic["contract"] = "front month as quoted by the data provider"
+        return generic
+    if generic and generic.get("price"):
+        gap = abs(front["price"] / generic["price"] - 1) * 100
+        if gap > 25:
+            return generic
+        front["next_price"] = generic["price"]
+        front["roll_gap_pct"] = round(
+            (front["price"] / generic["price"] - 1) * 100, 2)
+    front["contract"] = "%s %d" % (
+        ["January", "February", "March", "April", "May", "June", "July",
+         "August", "September", "October", "November",
+         "December"][m - 1], y)
+    front["symbol"] = sym
+    return front
 
 
 def spot_session():
@@ -1798,7 +1868,7 @@ def build_snapshot():
     market_jobs = {
         "gold":   lambda: cached("gold",   lambda: yahoo("GC=F")),
         "silver": lambda: cached("silver", lambda: yahoo("SI=F", "1y")),
-        "brent":  lambda: cached("brent",  lambda: yahoo("BZ=F", "1y")),
+        "brent":  lambda: cached("brent",  lambda: brent_front("1y")),
         "dxy":    lambda: cached("dxy",    lambda: yahoo("DX-Y.NYB", "1y")),
         "ndx":    lambda: cached("ndx",    lambda: yahoo("%5ENDX", "1y")),
         "gld":    lambda: cached("gld",    lambda: yahoo("GLD", "1y")),

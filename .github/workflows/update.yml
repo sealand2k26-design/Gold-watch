@@ -50,7 +50,7 @@ jobs:
           git config user.email "gold-bot@users.noreply.github.com"
           # history.jsonl must be committed too, otherwise every run starts
           # from a clean clone and the price chart can never grow.
-          git add docs/ alert_state.json history.jsonl
+          git add docs/ alert_state.json history.jsonl spot_daily.json
           if git diff --staged --quiet; then
             echo "no change this run"
           else

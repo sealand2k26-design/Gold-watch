@@ -854,6 +854,57 @@ def spot_change():
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 
+SPOT_DAILY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spot_daily.json")
+
+
+def refresh_spot_daily(days=150):
+    """Keep a file of real daily SPOT closes, so the chart has true depth.
+
+    Our own log only holds readings taken since this page existed, and the
+    early rows predate the spot feed. Rather than pad the line with a
+    different instrument, fetch the actual published close for each past day
+    once and remember it. Only missing days are fetched, so the first run
+    costs a few seconds and every run after it costs one request.
+    """
+    try:
+        with open(SPOT_DAILY) as fh:
+            have = json.load(fh)
+    except Exception:                                   # noqa: BLE001
+        have = {}
+    today = datetime.now(timezone.utc).date()
+    want = [(today - timedelta(days=n)).isoformat() for n in range(1, days + 1)]
+    todo = [d for d in want if d not in have]
+
+    def one(d):
+        url = ("https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@%s"
+               "/v1/currencies/xau.json" % d)
+        try:
+            r = session("plain").get(url, timeout=(5, 8))
+            if r.status_code != 200:
+                return d, None
+            v = (r.json().get("xau") or {}).get("usd")
+            if not v:
+                return d, None
+            px = 1.0 / float(v) if float(v) < 1 else float(v)
+            return d, (round(px, 2) if 100 < px < 20000 else None)
+        except Exception:                               # noqa: BLE001
+            return d, None
+
+    if todo:
+        with ThreadPoolExecutor(max_workers=12) as pool:
+            for d, px in pool.map(one, todo):
+                have[d] = px          # remember misses as null; never refetch
+    keep = set(want)
+    have = {k: v for k, v in have.items() if k in keep}
+    tmp = SPOT_DAILY + ".tmp"
+    with open(tmp, "w") as fh:
+        json.dump(have, fh, sort_keys=True, separators=(",", ":"))
+    os.replace(tmp, SPOT_DAILY)
+    good = sum(1 for v in have.values() if v)
+    print("spot daily closes: %d days on file, %d fetched this run" % (good, len(todo)))
+    return {"days": good, "fetched": len(todo)}
+
+
 def spot_session():
     """The previous *session* close for spot gold, from a dated feed.
 

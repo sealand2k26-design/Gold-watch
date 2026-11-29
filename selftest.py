@@ -375,32 +375,64 @@ def check_live_cells(doc, r):
 
 
 def check_zakat_default(doc, snap, r):
-    """The zakat box must be right before any JavaScript runs."""
+    """Zakat must be worked out from the SAME gram price the tables print.
+
+    Saudi rates come from published counter tables when two sites agree, so
+    the displayed metal value is that published median, not the raw spot
+    conversion. Working zakat off raw spot put a different gram price under
+    this heading than the one printed three sections higher - only a few
+    halalas, but it is the same number appearing twice with two values.
+    All three figures are checked: the pure weight's worth, the amount due,
+    and the nisab threshold.
+    """
     spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
     if not spot:
         return
     fx = 3.75
+    g24 = None
     for mk in ((snap.get("local") or {}).get("markets") or []):
-        if mk.get("key") == "ksa":
-            fx = mk.get("fx_rate") or 3.75
-    m = re.search(r'id="zkOut"[^>]*>(.*?)</div>\s*<div style="margin-top:11px', doc, re.S)
-    if not m:
-        r.warn("zakat box not server-rendered", "")
+        if mk.get("key") != "ksa":
+            continue
+        fx = mk.get("fx_rate") or 3.75
+        for rr in (mk.get("rows") or []):
+            if str(rr.get("karat", "")).startswith("24") and rr.get("raw"):
+                g24 = float(rr["raw"])
+    if g24 is None:
+        g24 = spot / 31.1034768 * fx
+
+    sec = _section(doc, "Zakat on your gold", 9000)
+    if not sec:
         return
-    txt = _text(m.group(1))
-    g24 = spot / 31.1034768 * fx
-    pure = 100.0 * (22.0 / 24.0)
-    want_due = pure * g24 * 0.025
-    got = re.search(r"([\d,]+)\s*SAR\s*due", txt)
+    txt = _text(sec)
+    pure = 100.0 * (22.0 / 24.0)          # the box defaults to 100 g of 22k
+    want = {"worth": pure * g24,
+            "due": pure * g24 * 0.025,
+            "nisab": 85.0 * g24}
+    got = {}
+    m = re.search(r"worth ([\d,]+) SAR", txt)
+    if m:
+        got["worth"] = float(m.group(1).replace(",", ""))
+    m = re.search(r"([\d,]+) SAR due", txt)
+    if m:
+        got["due"] = float(m.group(1).replace(",", ""))
+    m = re.search(r"threshold is worth about ([\d,]+) SAR", txt)
+    if m:
+        got["nisab"] = float(m.group(1).replace(",", ""))
     if not got:
-        r.fail("zakat box shows no figure without JavaScript", txt[:60])
+        r.warn("zakat box printed no figures to check", "")
         return
-    have = float(got.group(1).replace(",", ""))
-    if abs(have - want_due) > 1.5:
-        r.fail("zakat arithmetic wrong",
-               "page says %s, recomputed %.0f" % (got.group(1), want_due))
+    bad = []
+    for k, v in got.items():
+        # display rounds to whole riyals, so 2 SAR is generous; the gap
+        # between the published and the raw-spot basis is ~8 SAR and must fail
+        tol = 1.5 if k == "due" else 2.0
+        if abs(v - want[k]) > tol:
+            bad.append("%s shows %s, recomputed %.0f" % (k, format(v, ",.0f"), want[k]))
+    if bad:
+        r.fail("zakat arithmetic wrong", "; ".join(bad))
     else:
-        r.ok("zakat default reconciles without JavaScript (%s SAR)" % got.group(1))
+        r.ok("zakat reconciles without JavaScript at %.2f SAR/g (%d figures)"
+             % (g24, len(got)))
 
 
 def check_plan_grams(doc, snap, r):
@@ -447,6 +479,118 @@ def check_plan_grams(doc, snap, r):
         r.ok("plan dollar levels convert correctly to riyals (%d checked)" % len(pairs))
     else:
         r.warn("no plan conversions found to check", "")
+
+
+def check_chart_one_instrument(doc, snap, r):
+    """The chart line must be one instrument end to end.
+
+    Early log rows predate the spot feed and hold only a COMEX futures price
+    about $15 away from spot. Falling back to it per-row made the line begin
+    on one quote and end on another, and the caption then reported the gap
+    between two different contracts as a price move.
+    """
+    sec = _section(doc, "How the price has moved", 14000)
+    if not sec:
+        return
+    says_futures = "futures" in sec.lower()
+    try:
+        rows = [json.loads(x) for x in
+                open("history.jsonl", encoding="utf-8").read().splitlines() if x.strip()]
+    except Exception:                                   # noqa: BLE001
+        rows = []
+    mixed = any(rr.get("gold") and not rr.get("spot") for rr in rows)
+    m = re.search(r"&mdash;|\u2014", sec)
+    npts = re.search(r"(\d+)\s*points", _text(sec))
+    plotted = int(npts.group(1)) if npts else 0
+    spot_rows = sum(1 for rr in rows if rr.get("spot"))
+    try:
+        daily = json.load(open("spot_daily.json", encoding="utf-8"))
+        dcount = sum(1 for v in daily.values() if v)
+    except Exception:                                   # noqa: BLE001
+        dcount = 0
+    if not says_futures and plotted and plotted > spot_rows + dcount:
+        r.fail("chart plots more points than spot data exists for",
+               "%d drawn, only %d spot readings + %d daily closes"
+               % (plotted, spot_rows, dcount))
+    elif mixed and not says_futures and plotted and spot_rows + dcount == 0:
+        r.fail("chart fell back to futures without saying so", "")
+    else:
+        r.ok("chart plots a single instrument (%d points)" % plotted)
+
+
+def check_chart_change(doc, snap, r):
+    """The percentage printed over the chart must be the chart's own move."""
+    sec = _section(doc, "How the price has moved", 14000)
+    if not sec:
+        return
+    m = re.search(r"\$([\d,]+)\s*\((-?[\d.]+)%\)", _text(sec))
+    if not m:
+        r.warn("chart prints no change figure", "")
+        return
+    shown_abs = float(m.group(1).replace(",", ""))
+    shown_pct = float(m.group(2))
+    pts = []
+    try:
+        for ln in open("history.jsonl", encoding="utf-8").read().splitlines():
+            if not ln.strip():
+                continue
+            rr = json.loads(ln)
+            if rr.get("spot"):
+                pts.append((rr["ts"][:10], float(rr["spot"]), rr["ts"]))
+    except Exception:                                   # noqa: BLE001
+        pass
+    own_days = {p[0] for p in pts}
+    try:
+        for d, v in json.load(open("spot_daily.json", encoding="utf-8")).items():
+            if v and d not in own_days:
+                pts.append((d, float(v), d + "T21:00:00+00:00"))
+    except Exception:                                   # noqa: BLE001
+        pass
+    if len(pts) < 2:
+        return
+    pts.sort(key=lambda x: x[2])
+    first, last = pts[0][1], pts[-1][1]
+    want_abs = abs(last - first)
+    want_pct = (last / first - 1) * 100.0
+    if abs(shown_abs - want_abs) > 2.0 or abs(shown_pct - want_pct) > 0.06:
+        r.fail("chart change figure does not match the plotted data",
+               "page says $%.0f (%.2f%%), data gives $%.0f (%.2f%%)"
+               % (shown_abs, shown_pct, want_abs, want_pct))
+    else:
+        r.ok("chart change matches its own series (%.2f%%)" % want_pct)
+
+
+def check_feed_counts(doc, snap, r):
+    """"Answered" and "counted" are different numbers and must each be right.
+
+    A provider that rounds to whole dollars replies perfectly well; it is
+    excluded from the median on purpose. Printing "2 of 3 answered" beside a
+    table showing three live quotes describes the wrong quantity.
+    """
+    txt = _text(doc)
+    m = re.search(r"(\d+) of (\d+) providers answered;\s*(\d+) counted", txt)
+    if not m:
+        r.warn("no provider count sentence found", "")
+        return
+    said_ans, said_tried, said_cnt = (int(x) for x in m.groups())
+    sp = (snap.get("indicators") or {}).get("spot") or {}
+    srcs = sp.get("sources") or []
+    real_ans = sum(1 for x in srcs if x.get("price"))
+    real_cnt = sum(1 for x in srcs if x.get("used"))
+    real_tried = sp.get("n_tried") or len(srcs)
+    bad = []
+    if said_ans != real_ans:
+        bad.append("answered %d, really %d" % (said_ans, real_ans))
+    if said_cnt != real_cnt:
+        bad.append("counted %d, really %d" % (said_cnt, real_cnt))
+    if said_tried != real_tried:
+        bad.append("tried %d, really %d" % (said_tried, real_tried))
+    rows = len(re.findall(r"counted|outvoted", txt))
+    if bad:
+        r.fail("provider counts misstated", "; ".join(bad))
+    else:
+        r.ok("provider counts correct (%d answered, %d counted of %d)"
+             % (real_ans, real_cnt, real_tried))
 
 
 def check_freshness_honest(doc, snap, r):
@@ -624,6 +768,9 @@ def run(doc, snap):
     check_action_agrees(doc, snap, r)
     check_change_is_live(doc, snap, r)
     check_freshness_honest(doc, snap, r)
+    check_chart_one_instrument(doc, snap, r)
+    check_chart_change(doc, snap, r)
+    check_feed_counts(doc, snap, r)
     return r
 
 

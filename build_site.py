@@ -55,6 +55,7 @@ def main():
     # includes the price printed at the top of that same page. The live app's
     # background logger never runs on GitHub's builder, so without this the
     # history file would be frozen for ever and the chart would be a fossil.
+    safe(lambda: app.refresh_spot_daily(), None, "daily spot closes")
     safe(lambda: app.log_history(snap), None, "history log")
 
     doc = make_report.render(snap, news)

@@ -364,9 +364,14 @@ def history_block(snap, cfg):
     except Exception:                                  # noqa: BLE001
         return ""
 
+    # ONE instrument for the whole line. The early rows of our own log predate
+    # the spot feed and carry only a COMEX futures price, which sits about $15
+    # away from spot. Falling back to it made the line start on one metal
+    # quote and finish on another, and the caption then reported the gap
+    # between the two as if gold had moved. Pick a series and stay in it.
     pts = []
     for r in raw:
-        v = r.get("spot") or r.get("gold")
+        v = r.get("spot")
         if not v:
             continue
         try:
@@ -374,6 +379,41 @@ def history_block(snap, cfg):
         except Exception:                              # noqa: BLE001
             continue
         pts.append((t, float(v), r.get("act")))
+
+    # Real published daily closes give the line genuine depth - months rather
+    # than the hours this page has been running. Same instrument, same source
+    # family as the live spot feed, so the two join honestly.
+    daily = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spot_daily.json")
+    try:
+        with open(daily) as fh:
+            dmap = json.load(fh)
+    except Exception:                                  # noqa: BLE001
+        dmap = {}
+    own_days = {p[0].date().isoformat() for p in pts}
+    for d, v in sorted(dmap.items()):
+        if not v or d in own_days:
+            continue
+        try:
+            t = datetime.fromisoformat(d + "T21:00:00+00:00")
+        except Exception:                              # noqa: BLE001
+            continue
+        pts.append((t, float(v), None))
+
+    series_label = "Spot gold, dollars per ounce"
+    if len(pts) < 2:
+        # No spot anywhere: fall back to futures, but say so rather than
+        # passing a different contract off as the world price.
+        pts = []
+        for r in raw:
+            v = r.get("gold")
+            if not v:
+                continue
+            try:
+                t = datetime.fromisoformat(r["ts"])
+            except Exception:                          # noqa: BLE001
+                continue
+            pts.append((t, float(v), r.get("act")))
+        series_label = "COMEX gold futures, dollars per ounce"
     if len(pts) < 2:
         return ""
     pts.sort(key=lambda x: x[0])
@@ -491,8 +531,7 @@ def history_block(snap, cfg):
     return (
         '<h2 style="font-size:19px;margin:0 0 4px">How the price has moved</h2>'
         '<div style="color:#666;font-size:13px;margin-bottom:10px">'
-        'Every reading this page has taken since it started keeping records '
-        '&mdash; %s of them, covering the last %s. '
+        'The real published close for each of the last %s &mdash; %s points. '
         '<b style="color:%s">%s %s (%s%%)</b> over that stretch.</div>'
         '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:10px 8px 4px;'
         'background:#fff;margin-bottom:8px;overflow-x:auto">'
@@ -508,13 +547,13 @@ def history_block(snap, cfg):
         '<text x="%.1f" y="%.1f" font-size="9.5" fill="#999" text-anchor="end">%s</text>'
         '</svg></div>'
         '<div style="color:#888;font-size:12px;margin-bottom:30px">'
-        'Dollars per ounce, the world price. The record grows by one point every '
-        'time this page rebuilds, so it gets more useful the longer it runs.%s</div>'
-        % (len(pts), span_txt, col, arrow, money(abs(chg)), format(chgpct, "+.2f"),
+        '%s. Daily closes up to yesterday, then this page&rsquo;s own readings '
+        'for today.%s</div>'
+        % (span_txt, len(pts), col, arrow, money(abs(chg)), format(chgpct, "+.2f"),
            int(W), int(H),
            "".join(grid), area, poly, "".join(rules), dots,
            L, H - 8, e(when(first[0])),
-           W - R, H - 8, e(when(last[0])), offscreen)
+           W - R, H - 8, e(when(last[0])), e(series_label), offscreen)
     )
 
 
@@ -1225,6 +1264,11 @@ def accuracy_block(snap):
         )
 
     n_ok, n_tried = sp.get("n_ok", 0), sp.get("n_tried", 0)
+    # 'answered' and 'counted' are different numbers: a provider that rounds
+    # to whole dollars replies perfectly well, it is just excluded from the
+    # median on purpose. Saying "2 of 3 answered" beside a table showing three
+    # live quotes describes the wrong quantity.
+    n_answered = sum(1 for _s in (sp.get("sources") or []) if _s.get("price"))
     spread_usd, spread_pct = sp.get("spread_usd", 0), sp.get("spread_pct", 0)
     spread_sar = spread_usd / oz * fx
 
@@ -1299,10 +1343,11 @@ def accuracy_block(snap):
         '<div style="margin-top:10px;padding:10px 12px;border-left:3px solid %s;'
         'background:#fafafa;border-radius:0 6px 6px 0;font-size:13px">'
         '<b style="color:%s">%s</b><br>'
-        '<span style="color:#666">%s of %s feeds answered &middot; widest disagreement '
+        '<span style="color:#666">%s of %s providers answered; <b>%s</b> counted '
+        'toward the price &middot; widest gap among those counted '
         '<b>$%s</b> an ounce = <b>%s halalas</b> a gram &middot; that is <b>%s%%</b>. '
         'A dealer&rsquo;s own margin is many times larger than this.</span></div>'
-        % ("".join(rows), colour, colour, verdict, n_ok, n_tried,
+        % ("".join(rows), colour, colour, verdict, n_answered, n_tried, n_ok,
            format(spread_usd, ",.2f"), format(spread_sar * 100, ",.0f"),
            format(spread_pct, ".3f"))
         + check
@@ -1605,7 +1650,23 @@ def zakat_block(snap):
     for mk in ((snap.get("local") or {}).get("markets") or []):
         if mk.get("key") == "ksa":
             fx = mk.get("fx_rate") or 3.75
+    # Use the SAME 24k metal value the tables above print. Saudi rates come
+    # from published counter tables when two sites agree, so the displayed
+    # figure is that published median, not the raw spot conversion. Working
+    # zakat off the raw conversion put a different gram price under this
+    # heading than the one printed three sections higher.
     g24 = spot / 31.1034768 * fx
+    for mk in ((snap.get("local") or {}).get("markets") or []):
+        if mk.get("key") != "ksa":
+            continue
+        for rr in (mk.get("rows") or []):
+            if str(rr.get("karat", "")).startswith("24") and rr.get("raw"):
+                g24 = float(rr["raw"])
+                break
+    # hand the browser the same calibration the other live cells use, so the
+    # box cannot drift away from the tables as the price ticks
+    _raw24 = spot / 31.1034768 * fx
+    _zkcal = (g24 / _raw24) if _raw24 else 1.0
     nisab_sar = g24 * 85.0
 
     # Work the default case out here as well, so the box says something true
@@ -1662,7 +1723,7 @@ def zakat_block(snap):
         'Updates with the gold price, like the rest of the page.</div>'
         '<script>'
         '(function(){'
-        'var oz=31.1034768, fx=%s, live=null;'
+        'var oz=31.1034768, fx=%s, live=null, ZKCAL=%s;'
         'window.lvHooks = window.lvHooks || [];'
         'function $(i){ return document.getElementById(i); }'
         'function f(n,d){ return n.toLocaleString(undefined,'
@@ -1672,7 +1733,7 @@ def zakat_block(snap):
         'var g=parseFloat($("zkG").value), k=parseFloat($("zkK").value);'
         'if(!live){ out.innerHTML=\'<span style="color:#888">waiting for the live price&hellip;</span>\'; return; }'
         'if(!(g>0)){ out.innerHTML=\'<span style="color:#888">Enter how many grams you own.</span>\'; return; }'
-        'var pur=k/24, pure=g*pur, per24=live/oz*fx, val=pure*per24, due=val*0.025;'
+        'var pur=k/24, pure=g*pur, per24=live/oz*fx*ZKCAL, val=pure*per24, due=val*0.025;'
         'var meets=pure>=85;'
         'var col=meets?"#8a7a3a":"#2f9e44";'
         'out.innerHTML='
@@ -1697,7 +1758,8 @@ def zakat_block(snap):
         'if(b) b.addEventListener("change",calc);'
         '})();'
         '</script>'
-        % (_zk_default, format(nisab_sar, ",.0f"), repr(round(fx, 10)))
+        % (_zk_default, format(nisab_sar, ",.0f"), repr(round(fx, 10)),
+           repr(round(_zkcal, 10)))
     )
 
 

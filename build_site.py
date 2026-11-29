@@ -46,8 +46,12 @@ def main():
 
     cfg = app.load_config()
     news = {
-        "fed": safe(lambda: app.fetch_rss(FED_FEED, 6), [], "fed feed"),
-        "wires": safe(lambda: app.fetch_rss(WIRE_FEED, 10), [], "news feed"),
+        # Sorted and age-filtered: the wire feed answers by relevance, not
+        # date, so without this a September story prints under "Latest".
+        "fed": safe(lambda: app.newest_first(app.fetch_rss(FED_FEED, 6),
+                                             max_age_days=120), [], "fed feed"),
+        "wires": safe(lambda: app.newest_first(app.fetch_rss(WIRE_FEED, 10)),
+                      [], "news feed"),
         "events": safe(lambda: app.event_calendar(cfg), [], "calendar"),
     }
 

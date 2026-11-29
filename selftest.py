@@ -721,6 +721,94 @@ def check_fed_odds_consistent(doc, snap, r):
              % (live, fo.get("n_ok", "?")))
 
 
+def check_narrative_agrees(doc, snap, r):
+    """The written summary and the driver cards must reach the same verdict.
+
+    They were two independent sets of cutoffs in two different files. Oil at
+    $91 was called "middling" by the paragraph and "hurting gold" by the card
+    directly beneath it. Both now read one table; this proves they still do.
+    """
+    import app
+    ind = snap.get("indicators") or {}
+    lines = ((snap.get("plain") or {}).get("lines") or [])
+    txt = _text(doc)
+    probes = {"brent": (r"Oil (?:is|has fallen to) \$", "price"),
+              "dxy": (r"The US dollar", "price"),
+              "core_pce": (r"US inflation (?:is still|has cooled)", "value")}
+    checked = 0
+    for key, (pat, field) in probes.items():
+        band = app.DRIVER_BANDS.get(key)
+        val = (ind.get(key) or {}).get(field)
+        if band is None or val is None:
+            continue
+        lo, hi = band
+        want = ("helping" if val < lo else
+                "hurting" if val > hi else "neutral")
+        said = None
+        for ln in lines:
+            if re.search(pat, ln.get("text") or ""):
+                said = {"bull": "helping", "bear": "hurting",
+                        "neutral": "neutral"}.get(ln.get("tone"))
+                break
+        if said is None:
+            continue
+        checked += 1
+        if said != want:
+            r.fail("summary disagrees with its own thresholds on %s" % key,
+                   "value %.2f falls in the '%s' band but the summary "
+                   "line is written as '%s'" % (val, want, said))
+            continue
+        card = {"helping": "helping gold", "hurting": "hurting gold",
+                "neutral": "neither way right now"}[want]
+        shown = ("%.2f" % val).rstrip("0").rstrip(".")
+        win = re.search(re.escape(shown) + r".{0,120}?"
+                        r"(helping gold|hurting gold|neither way right now)",
+                        txt, re.S)
+        if win and win.group(1) != card:
+            r.fail("driver card contradicts the summary on %s" % key,
+                   "summary says %s, the card beside it says '%s'"
+                   % (want, win.group(1)))
+    if checked:
+        r.ok("summary and driver cards agree on %d shared reading%s"
+             % (checked, "" if checked == 1 else "s"))
+
+
+def check_headlines_fresh(doc, snap, r):
+    """Nothing stale may sit under a heading that says "Latest".
+
+    Google News answers by relevance, so a September story was being
+    printed third in a list titled "Latest headlines" on 29 November.
+    """
+    from email.utils import parsedate_to_datetime
+    from datetime import datetime, timezone
+    m = re.search(r"<h2[^>]*>\s*Latest headlines\s*</h2>", doc)
+    if not m:
+        return
+    win = doc[m.end():]
+    dates = re.findall(r"&middot;\s*((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),"
+                       r"\s*\d{1,2} \w{3} \d{4}[^<]*)", win)
+    if not dates:
+        return
+    now = datetime.now(timezone.utc)
+    old = []
+    for d in dates:
+        try:
+            when = parsedate_to_datetime(d.strip())
+        except (TypeError, ValueError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        age = (now - when).days
+        if age > 30:
+            old.append((d.strip(), age))
+    if old:
+        r.fail("stale story under \"Latest headlines\"",
+               "; ".join("%s is %d days old" % (d, a) for d, a in old[:3]))
+    else:
+        r.ok("all %d headlines are recent (newest %s)"
+             % (len(dates), dates[0].strip()[:17]))
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -903,6 +991,8 @@ def run(doc, snap):
     check_sources_present(doc, snap, r)
     check_shop_traced(doc, snap, r)
     check_fed_odds_consistent(doc, snap, r)
+    check_narrative_agrees(doc, snap, r)
+    check_headlines_fresh(doc, snap, r)
     return r
 
 

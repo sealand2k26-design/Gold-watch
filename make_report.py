@@ -335,6 +335,44 @@ def _fill_live(txt, snap):
                        else "mostly")
 
 
+# Publishers whose terms ask to be credited with a working link. The source
+# cell is escaped like everything else, so the link is added here rather than
+# by smuggling raw HTML through the data.
+SOURCE_LINKS = {
+    "predictionmarketspicks.com":
+        "https://predictionmarketspicks.com/tools/fed-rate-tracker",
+    "Sona Gold & Diamonds": "https://sonagoldanddiamonds.com/",
+}
+
+
+def _src_html(src):
+    """Escape a source label, then make any creditable name clickable."""
+    out = e(str(src or ""))
+    for name, url in SOURCE_LINKS.items():
+        tag = e(name)
+        if tag in out:
+            out = out.replace(
+                tag,
+                '<a href="%s" target="_blank" rel="noopener noreferrer" '
+                'style="color:#8a7a3a">%s</a>' % (e(url), tag), 1)
+    return out
+
+
+def _vs_world(pct):
+    """How the local shop band sits against the world price, in words.
+
+    Printing "they sit -0.0% above the world price" is three mistakes in one
+    phrase: a negative zero, a minus sign fighting the word "above", and a
+    precision the number does not have. Near parity, say so plainly.
+    """
+    if abs(pct) < 0.05:
+        return (' &nbsp;&middot;&nbsp; they are <b>in line with</b> '
+                'the world price')
+    word = "above" if pct > 0 else "below"
+    return (' &nbsp;&middot;&nbsp; they sit <b>%.1f%%</b> %s the world price'
+            % (abs(pct), word))
+
+
 def _stamp_txt(stamp):
     """Render a timestamp without amputating a publisher's own wording.
 
@@ -563,7 +601,8 @@ def history_block(snap, cfg):
     return (
         '<h2 style="font-size:19px;margin:0 0 4px">How the price has moved</h2>'
         '<div style="color:#666;font-size:13px;margin-bottom:10px">'
-        'The real published close for each of the last %s &mdash; %s points. '
+        'Every published close for the last %s, plus this page&rsquo;s own '
+        'readings since midnight &mdash; %s points in all. '
         '<b style="color:%s">%s %s (%s%%)</b> over that stretch.</div>'
         '<div style="border:1px solid #e3e3e3;border-radius:8px;padding:10px 8px 4px;'
         'background:#fff;margin-bottom:8px;overflow-x:auto">'
@@ -743,7 +782,7 @@ def sources_block(snap):
             '<td style="padding:6px 8px;border-bottom:1px solid #eee;color:#999;'
             'font-size:11.5px">%s</td></tr>'
             % (e(label), e(val), e(_stamp_txt(stamp)),
-               colour, tag, e(src))
+               colour, tag, _src_html(src))
         )
 
     for key, (label, src, kind) in SOURCE_OF.items():
@@ -1272,9 +1311,8 @@ def _spread_table(snap):
                 % (e(m.get("label", "")), e(r["karat"]), inner,
                    "#2f9e44" if (hi / lo - 1) * 100 < 0.3 else "#e8a33d",
                    (hi / lo - 1) * 100, format(lo, ",.2f"), format(hi, ",.2f"),
-                   ("" if world_v is None else
-                    ' &nbsp;&middot;&nbsp; they sit <b>%+.1f%%</b> above the world price'
-                    % ((((lo + hi) / 2.0) / world_v - 1) * 100)))
+                   ("" if world_v is None else _vs_world(
+                       (((lo + hi) / 2.0) / world_v - 1) * 100)))
             )
         out.extend(rows)
     if not out:
@@ -1938,7 +1976,7 @@ def reactive_block(snap, cfg):
       t:'At $' + f(g,0) + ' you are in the zone the plan was waiting for. '
         + 'This is a good level to put the next tranche in.'};
     if (g <= 3750) return {l:'HOLD \u2014 NOTHING TO DO', c:'#1a1a1a',
-      t:'$' + f(g,0) + ' is the normal range. If you have bought your first third, just wait. '
+      t:'$' + f(g,0) + ' sits inside the normal range. If you have bought your first third, just wait. '
         + 'The next real decision point is the Fed meeting on 9 December.'};
     return {l:"DON'T CHASE IT", c:'#e8a33d',
       t:'At $' + f(g,0) + ' gold has run above the buying zone. Do not pile in here. '
@@ -2160,27 +2198,66 @@ def render(snap, news):
     scen_rows = "".join(rows)
 
     # ---------- drivers ----------
-    helps = {
-        "core_pce": lambda v: v < 2.8, "brent": lambda v: v < 85,
-        "dxy": lambda v: v < 100, "fedfunds": lambda v: v < 3.5,
-        "real10": lambda v: v < 2.5, "orcl_dd": lambda v: v < -50,
-        "ndx_dd": lambda v: v < -30, "dgs30": lambda v: v > 5.75,
+    # Each driver is scored on two bands, not one, so that something sitting
+    # in the middle is allowed to say so. A single cutoff forced every
+    # reading into "helping" or "hurting", which is how the page ended up
+    # calling oil at $91 "middling" in one paragraph and "hurting gold" in
+    # the next. These bands are the same ones the written summary uses.
+    # (good_below, bad_above) - between the two is genuinely neutral.
+    import app as _app
+    BANDS = dict(_app.DRIVER_BANDS)
+    BANDS["dgs30"] = (None, None)
+    # The AI-bubble gauges read a drawdown from the peak, which lives on the
+    # share-price indicator itself. They used to be looked up under keys that
+    # do not exist ("orcl_dd"/"ndx_dd"), so the two cards the summary calls
+    # the thing to watch never rendered at all.
+    DRAWDOWNS = {
+        "orcl": ("Oracle, fall from its peak",
+                 "The AI debt story in one number. A deep fall is what would "
+                 "force the Fed to cut rates - that is the scenario that "
+                 "sends gold sharply higher.", -50.0, -25.0),
+        "ndx":  ("US tech index, fall from its peak",
+                 "The wider tech market. A broad slide spreads the trouble "
+                 "beyond one company.", -30.0, -10.0),
     }
+    order = ["core_pce", "brent", "dxy", "fedfunds", "real10", "dgs30",
+             "orcl", "ndx"]
     dr = []
-    for key, test in helps.items():
-        src = ind.get(key, {})
-        val = src.get("value", src.get("price", src.get("drawdown_pct")))
+    for key in order:
+        src = ind.get(key) or {}
+        drawdown = key in DRAWDOWNS
+        if drawdown:
+            val = src.get("drawdown_pct")
+            lab, why, good_below, bad_above = DRAWDOWNS[key]
+        else:
+            val = src.get("value", src.get("price"))
+            lab, why = labels.get(key, (key, ""))
+            good_below, bad_above = BANDS.get(key, (None, None))
         if val is None:
             continue
-        lab, why = labels.get(key, (key, ""))
-        good = False
         try:
-            good = test(float(val))
+            fv = float(val)
         except (TypeError, ValueError):
-            pass
-        col = C["bull"] if good else C["bear"]
-        mark = "helping gold" if good else "hurting gold"
-        sym = "&#10003;" if good else "&#9650;"
+            continue
+        if key == "dgs30":
+            verdict = "helping" if fv > 5.75 else "hurting"
+        elif good_below is None:
+            verdict = "hurting"
+        elif fv < good_below:
+            verdict = "helping"
+        elif fv > bad_above:
+            verdict = "hurting"
+        else:
+            verdict = "neutral"
+        col = {"helping": C["bull"], "hurting": C["bear"],
+               "neutral": "#8a8a8a"}[verdict]
+        mark = {"helping": "helping gold", "hurting": "hurting gold",
+                "neutral": "neither way right now"}[verdict]
+        # A verdict badge must not look like a direction arrow: it sits
+        # beside a signed change, and a triangle pointing up next to
+        # "-1.66" reads as a contradiction.
+        sym = {"helping": "&#10003;", "hurting": "&#10007;",
+               "neutral": "&#8212;"}[verdict]
         d = deltas.get(key) or {}
         chg = ""
         if isinstance(d, dict) and d.get("diff") is not None:
@@ -2188,7 +2265,8 @@ def render(snap, news):
                 chg = ' <span style="color:#999;font-size:11.5px">(%+.2f since 27 Nov)</span>' % float(d["diff"])
             except (TypeError, ValueError):
                 chg = ""
-        shown = ("%.2f" % float(val)).rstrip("0").rstrip(".")
+        shown = (("%+.1f%%" % fv) if drawdown
+                 else ("%.2f" % fv).rstrip("0").rstrip("."))
         dr.append(
             '<div style="border:1px solid #e3e3e3;border-left:4px solid %s;border-radius:7px;padding:12px 14px;margin-bottom:9px">'
             '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">'

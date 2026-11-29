@@ -568,11 +568,12 @@ def plain_summary(indicators, posterior, forecast, cfg):
 
     # oil
     if brent is not None:
-        if brent > 100:
+        _lo, _hi = DRIVER_BANDS["brent"]
+        if brent > _hi:
             lines.append({"icon": "!", "tone": "bear",
                           "text": f"Oil is ${brent:,.0f}. Expensive oil feeds inflation, which means "
                                   f"higher rates — bad for gold, even though there is a war on."})
-        elif brent < 85:
+        elif brent < _lo:
             lines.append({"icon": "+", "tone": "bull",
                           "text": f"Oil has fallen to ${brent:,.0f}. Cheaper oil cools inflation, "
                                   f"which eventually lets the Fed stop raising rates. Good for gold."})
@@ -624,7 +625,7 @@ def plain_summary(indicators, posterior, forecast, cfg):
                   "tone": "bull"}
     elif g <= 3750:
         action = {"label": "HOLD — NOTHING TO DO",
-                  "text": f"${g:,.0f} is the normal range. If you have bought your first third, "
+                  "text": f"${g:,.0f} sits inside the normal range. If you have bought your first third, "
                           f"just wait. The next real decision point is the Fed meeting on 9 December.",
                   "tone": "neutral"}
     else:
@@ -699,6 +700,35 @@ def fetch_rss(url, limit=8):
             out.append({"title": title[:180], "link": link,
                         "published": grab("pubDate") or grab("updated") or ""})
     return out
+
+
+def newest_first(items, max_age_days=21, keep_min=4):
+    """Order headlines by date and drop the genuinely old ones.
+
+    Google News answers by relevance, not recency, so a story from
+    September was sitting under a heading that says "Latest headlines".
+    Anything older than three weeks is dropped - unless that would empty
+    the list, in which case the newest few are kept rather than showing
+    the reader nothing.
+    """
+    from email.utils import parsedate_to_datetime
+    now = datetime.now(timezone.utc)
+    dated = []
+    for it in items or []:
+        when = None
+        try:
+            when = parsedate_to_datetime(it.get("published") or "")
+            if when is not None and when.tzinfo is None:
+                when = when.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            when = None
+        dated.append((when, it))
+    dated.sort(key=lambda p: (p[0] is not None, p[0] or now), reverse=True)
+    fresh = [it for when, it in dated
+             if when is not None and (now - when).days <= max_age_days]
+    if len(fresh) >= keep_min:
+        return fresh
+    return [it for _, it in dated][:max(keep_min, len(fresh))]
 
 
 def event_calendar(cfg):
@@ -983,6 +1013,20 @@ def fed_odds():
             "source": "Kalshi, Polymarket and CME fed funds futures "
                       "(median of %d), via predictionmarketspicks.com" % n,
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
+# One table of judgement calls, shared by the written summary and the driver
+# cards. They used to be two sets of hardcoded cutoffs in two files, which is
+# how the page came to describe oil at $91 as "middling" in one paragraph and
+# "hurting gold" in the next. Tuple is (helping below, hurting above);
+# anything between the two is honestly neutral.
+DRIVER_BANDS = {
+    "core_pce": (2.2, 3.0),    # Fed targets 2%; above 3% keeps it hiking
+    "brent":    (85.0, 100.0), # cheap oil cools inflation; dear oil feeds it
+    "dxy":      (100.0, 101.0),
+    "fedfunds": (2.5, 3.5),    # gold pays nothing, so a high policy rate bites
+    "real10":   (1.0, 2.0),    # gold's direct competition, inflation-adjusted
+}
 
 
 def spot_session():
@@ -1844,7 +1888,9 @@ def news():
                                      "q=gold+price+OR+%22federal+reserve%22+OR+brent+crude"
                                      "&hl=en-US&gl=US&ceid=US:en", 10),
                    ttl=600) or []
-    return jsonify({"fed": fed, "wires": wires, "events": event_calendar(cfg)})
+    return jsonify({"fed": newest_first(fed, max_age_days=120),
+                    "wires": newest_first(wires),
+                    "events": event_calendar(cfg)})
 
 
 @app.route("/api/history")

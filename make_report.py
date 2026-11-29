@@ -147,7 +147,7 @@ def plan_block(price, basis_label="Today's price", fx=3.75,
     notes = "".join('<li style="margin-bottom:7px">%s</li>' % e(n) for n in plan.get("buying_notes", []))
 
     return (
-        '<h2 style="font-size:19px;margin:0 0 4px">Your plan</h2>'
+        '<h2 style="font-size:19px;margin:0 0 4px">A suggested plan</h2><div style="border:1px solid #d9c38a;background:#fffdf4;border-radius:7px;padding:10px 13px;margin:0 0 12px;font-size:12.5px;color:#6b5a1f;line-height:1.55"><b>You have not told me that you own any gold, and nothing here says you do.</b> This is a suggested way to buy, not a record of anything you have done. Change any level you disagree with.</div>'
         '<div style="color:#777;font-size:12.5px;margin-bottom:12px">%s<br>%s</div>'
         '%s'
         '<div style="color:#888;font-size:12px;margin:-2px 0 10px;line-height:1.5">'
@@ -155,7 +155,7 @@ def plan_block(price, basis_label="Today's price", fx=3.75,
         'price%s. A shop adds its making charge on top, so what you hand over at the '
         'counter is always higher.</div>'
         '<div style="border:1px solid #e3e3e3;border-radius:7px;padding:14px 16px;margin:14px 0 8px;background:#fcfcfa">'
-        '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">YOUR RULES</div>'
+        '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">SUGGESTED RULES</div>'
         '<ul style="padding-left:19px;margin:0;font-size:13.5px">%s</ul></div>'
         '<div style="border:1px solid #e3e3e3;border-radius:7px;padding:14px 16px;margin-bottom:30px;background:#fcfcfa">'
         '<div style="font-size:11px;letter-spacing:1.5px;color:#8a7a3a;font-weight:700;margin-bottom:8px">'
@@ -1877,10 +1877,12 @@ def zakat_block(snap):
     _val = _pure * g24
     _due = _val * 0.025
     _zk_default = (
-        '<div style="font-size:13px;color:#555">That is <b>%s grams of pure gold</b>, '
+        '<div style="font-size:12px;color:#8a7a3a;font-weight:700;letter-spacing:.6px;'
+        'text-transform:uppercase;margin-bottom:3px">Example &mdash; 100 g of 22k</div>'
+        '<div style="font-size:13px;color:#555">That would be <b>%s grams of pure gold</b>, '
         'worth <b>%s SAR</b> at the moment.</div>'
-        '<div style="margin-top:6px;font-size:13px;color:#555">You are over the nisab, '
-        'so zakat applies if you have held it a full lunar year.</div>'
+        '<div style="margin-top:6px;font-size:13px;color:#555">That is over the nisab, '
+        'so zakat would apply if it had been held a full lunar year.</div>'
         '<div style="margin-top:4px;font-size:26px;font-weight:800;color:#8a7a3a">%s SAR'
         '<span style="font-size:14px;font-weight:600;color:#777"> due</span></div>'
         '<div style="font-size:13px;color:#777;margin-top:2px">Equal to about %s grams '
@@ -1890,7 +1892,7 @@ def zakat_block(snap):
     )
 
     return (
-        '<h2 style="font-size:19px;margin:0 0 4px">Zakat on your gold</h2>'
+        '<h2 style="font-size:19px;margin:0 0 4px">Zakat on gold</h2>'
         '<div style="color:#666;font-size:13px;margin-bottom:10px">'
         'Worked out at today&rsquo;s price. Nothing you type here is saved or sent '
         'anywhere &mdash; it is all done inside your own phone.</div>'
@@ -1898,7 +1900,7 @@ def zakat_block(snap):
         'background:#fff;margin-bottom:8px">'
         '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">'
         '<label style="font-size:13px;color:#555">How many grams do you own?<br>'
-        '<input id="zkG" type="number" inputmode="decimal" step="any" min="0" value="100" '
+        '<input id="zkG" type="number" inputmode="decimal" step="any" min="0" value="" placeholder="e.g. 100" '
         'style="margin-top:4px;padding:8px 10px;font-size:16px;width:130px;'
         'border:1px solid #ccc;border-radius:6px"></label>'
         '<label style="font-size:13px;color:#555">What karat?<br>'
@@ -2049,8 +2051,17 @@ def reactive_block(snap, cfg):
     out again in the browser each time the price moves, from the same thresholds
     the server uses.
     """
+    # Read the SAME block the hourly emailer and the server-side banner
+    # read. These were three different sources: thresholds.gold_invalidation
+    # here, alerts.invalidate in the emailer, and the buy and chase levels
+    # typed straight into the JavaScript as 3400 and 3750 while the config
+    # said 3450. Between $3,400 and $3,450 the email said "buy" and the
+    # live page said "hold".
+    al = (cfg.get("alerts") or {})
     th = (cfg.get("thresholds") or {})
-    inval = th.get("gold_invalidation", 3268)
+    inval = al.get("invalidate", th.get("gold_invalidation", 3268))
+    buy2 = al.get("buy_second", 3450)
+    chase = al.get("dont_chase", 3750)
     fc = (snap.get("forecast") or {}).get("expected_today")
     schg = (snap.get("indicators") or {}).get("spotchg") or {}
     open_usd = 0.0
@@ -2061,7 +2072,8 @@ def reactive_block(snap, cfg):
         except ZeroDivisionError:
             open_usd = 0.0
 
-    cfg_js = json.dumps({"inval": inval, "exp": fc or 0, "open": round(open_usd, 2)})
+    cfg_js = json.dumps({"inval": inval, "buy2": buy2, "chase": chase,
+                         "exp": fc or 0, "open": round(open_usd, 2)})
     return """
 <script>
 (function(){
@@ -2071,14 +2083,14 @@ def reactive_block(snap, cfg):
   function f(n,d){ return n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); }
 
   function decide(g){
-    if (g < C.inval) return {l:'STOP BUYING', c:'#d6336c',
+    if (g <= C.inval) return {l:'STOP BUYING', c:'#d6336c',
       t:'Gold has fallen below $' + f(C.inval,0) + '. That was the line where the whole plan was wrong. '
         + 'Do not buy more. Reassess from scratch.'};
-    if (g < 3400) return {l:'BUY YOUR SECOND THIRD', c:'#2f9e44',
-      t:'At $' + f(g,0) + ' you are in the zone the plan was waiting for. '
-        + 'This is a good level to put the next tranche in.'};
-    if (g <= 3750) return {l:'HOLD \u2014 NOTHING TO DO', c:'#1a1a1a',
-      t:'$' + f(g,0) + ' sits inside the normal range. If you have bought your first third, just wait. '
+    if (g <= C.buy2) return {l:'BUY ZONE REACHED', c:'#2f9e44',
+      t:'At $' + f(g,0) + ' gold is in the zone the plan was waiting for '
+        + '($' + f(C.buy2,0) + ' or below). This is where the plan says to buy.'};
+    if (g < C.chase) return {l:'HOLD \u2014 NOTHING TO DO', c:'#1a1a1a',
+      t:'$' + f(g,0) + ' sits inside the normal range. Nothing in the plan triggers here, so just wait. '
         + 'The next real decision point is the Fed meeting on 9 December.'};
     return {l:"DON'T CHASE IT", c:'#e8a33d',
       t:'At $' + f(g,0) + ' gold has run above the buying zone. Do not pile in here. '

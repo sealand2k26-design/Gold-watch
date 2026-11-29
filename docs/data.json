@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 11:07:17 UTC",
+ "generated": "2026-11-29 11:37:11 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -244,7 +244,7 @@
    "value": 3.88
   },
   "fedodds": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:09Z",
    "each": {
     "futures": 98.6,
     "kalshi": 96.0,
@@ -258,7 +258,7 @@
    "value": 96.2
   },
   "fxlive": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:10Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -293,7 +293,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:10Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -492,7 +492,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:10Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -550,7 +550,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T11:07:16Z",
+    "asof": "2026-11-29T11:37:11Z",
     "each": [
      {
       "rows": {
@@ -583,7 +583,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T11:07:16Z",
+    "asof": "2026-11-29T11:37:11Z",
     "each": [
      {
       "rows": {
@@ -638,7 +638,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:10Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -658,7 +658,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T11:07:14Z",
+   "asof": "2026-11-29T11:37:09Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -674,7 +674,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:10Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -703,11 +703,11 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-29T11:07:14Z",
-   "change_pct": -0.21
+   "asof": "2026-11-29T11:37:09Z",
+   "change_pct": -0.22
   },
   "spotsess": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:09Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -716,13 +716,13 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T11:07:15Z",
+   "asof": "2026-11-29T11:37:09Z",
    "n_ok": 3,
-   "price": 3641.29,
+   "price": 3641.07,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3641.29
+     "price": 3641.07
     },
     {
      "name": "Kraken XAUT",
@@ -730,7 +730,7 @@
     },
     {
      "name": "OKX PAXG",
-     "price": 3644.9
+     "price": 3643.6
     }
    ]
   },
@@ -757,7 +757,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T11:07:15Z",
+   "inr_asof": "2026-11-29T11:37:10Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -924,7 +924,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": -7,
+    "in_mins": -37,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
@@ -1029,11 +1029,6 @@
   ],
   "wires": [
    {
-    "link": "https://news.google.com/rss/articles/CBMiqgJBVV95cUxQRHhxNWhSNDRCcEM2VkVSbzhBS19YYV9Ga2YzYUFzRnNnZTlYbFh1MWkwaXZtc1dwNTBMWmNadG9vUWg4RFNCLXNpSkxiajVOU1NwTmFuTVd5ZGF1alhmaG5fMFhNUy1WWC1Wd2lBZjI0cnRNZXFPb0M0NTdYVmtoejRIT0xPUU1ENXJRQzRyNng2TXF4dm5uLU9sRmZFbWhMZ3daZFh3cG5vY2s0NkxFY0JZZmdBc3REX05XMzhNWlE4QVMtUTBXeU1zeEU1RmozR2p6TmRMSlI5djh5SVFueEZZZGxaWFZFbEplSUZrTFFzSV9VcXZ0V1A5VHF2WjQxNHQ2M2NkbEM0YnBqYjYwUVlTN0t2YzdsNWc4U3I3VjZOdXNEU0RGc2130gGwAkFVX3lxTFBVWVRhbkF0em5ZQ2lNTktlTHk5b0VBZThTa3ZRSk1aZXk5X1EzZEE0am5rTmxfRWdkSVdsN3lnMHU5bHZ1dmIySXdEV04zbXN2RlFpdDBDamxTM1RCUGZXQmI0UDllOUk1NEw4UWtjeWYxZlpzeE1MNTIwTWlCZ0wzMHo2akJjYTZNVmw3aWppLWtPQWNHVGNRR2JTNm9NLXpOdlZWMVVjUWVzbHlDV25ScmFoeUhsNmNTRFZWRDNzdzZQQlY0Y2RpVWdVdkljR2hma1duU3AzdHlqQV8xRG9MR1Rsb2dMVDBxN01fUGtqRzdvdHpKTGVxOEliLVJYLXY5RmNEQlZIa29KOUQ0bXNGSEMteXRtd3djdlVTSFVOVDV4U0xuVXFFZHZYdUZOTGY?oc=5",
-    "published": "Thu, 26 Nov 2026 13:18:14 GMT",
-    "title": "West Asia conflict has generated a relatively stronger oil price shock, larger rupee depreciation, surge in price of gold: RBI Study - BusinessLine"
-   },
-   {
     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9pMFJJRFZ0LVl5UHRWTkJPeGFpRkdzeUQxVVo5YlNDYncwSWJXR3VCUVdGaDZOVFVialZIcnU5Rkx6eVdQaktDZXZybjRBVzlDMUVuTA?oc=5",
     "published": "Thu, 26 Nov 2026 01:02:54 GMT",
     "title": "Brent Crude Jumps 3.5% on Middle East Supply Fears; Gold Falls - bloomingbit"
@@ -1049,9 +1044,9 @@
     "title": "Gold, silver reverse early losses as Wall Street rebounds ahead of Thanksgiving - Kitco PM Report - Kitco"
    },
    {
-    "link": "https://news.google.com/rss/articles/CBMivgFBVV95cUxPOUp0cFVSZ2RUU2QxeDJYaklxUVk5UTdNT2dyU0RYRHhoR0ZiUzRWTWZQc01pSUFKdzZEa3YzWU5EOFA0MEs2NnVnV2tON1IwOWw5UzgyOXktcGtzVUpkSHVjVlhlXzBTYkNEaEotQUlha01iZkpNWktaUUdVMzhuZHM2RkxiMzg5THBfUjFRSUpFUDZKcGhoX21BTXZEVGlKcGljWUhhZkQwRldhTmQ3cVVBX0VaUWR2SVJCYWFR?oc=5",
-    "published": "Wed, 11 Nov 2026 08:00:00 GMT",
-    "title": "Gold, silver rebound after CPI-driven selloff, Hormuz tensions lift crude oil - Kitco AM Report - Kitco"
+    "link": "https://news.google.com/rss/articles/CBMi0gFBVV95cUxPS1B3azI3dnVrUFY3RFlnQmRnSHpBVWUzc2RnaWZobzJoazBPb2JIcTlaclNrTEVmUkRiNHBZVV9ELWt1NnplQnNYbVZJVlpHVjhzXzZ3aXM1YmhaTUN6VFNIWTVHdWdLRXlmVUkyYmZDb2VIQ3lEYUVRbUJ6TnJ5TzV4aGloSzU2NEZIS0RNMzRsdVBIamlEV1ZjVkl3VWt0TjRJdnVjdHZJYlkwa21Bc0MyZU5TSDhkTktyR1Q4SDlRQ1VBS1loUDdhY1k1ZVZ1VVE?oc=5",
+    "published": "Fri, 30 Oct 2026 07:00:00 GMT",
+    "title": "Gold price crash accelerates as crude oil rises and odds of Fed rate hike jumps - TradingView"
    }
   ]
  },

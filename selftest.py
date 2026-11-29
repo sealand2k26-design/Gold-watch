@@ -387,6 +387,7 @@ def check_zakat_default(doc, snap, r):
     """
     spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
     if not spot:
+        r.warn("no spot price, zakat figures not cross-checked", "")
         return
     fx = 3.75
     g24 = None
@@ -400,8 +401,10 @@ def check_zakat_default(doc, snap, r):
     if g24 is None:
         g24 = spot / 31.1034768 * fx
 
-    sec = _section(doc, "Zakat on your gold", 9000)
+    sec = _section(doc, "Zakat on gold", 9000)
     if not sec:
+        r.fail("zakat section not found, so its figures went unchecked",
+               "the heading may have been renamed")
         return
     txt = _text(sec)
     pure = 100.0 * (22.0 / 24.0)          # the box defaults to 100 g of 22k
@@ -446,8 +449,14 @@ def check_plan_grams(doc, snap, r):
     for mk in ((snap.get("local") or {}).get("markets") or []):
         if mk.get("key") == "ksa":
             fx = mk.get("fx_rate") or 3.75
-    sec = _section(doc, "Your plan", 9000)
+    sec = _section(doc, "A suggested plan", 9000)
     if not sec:
+        # Renaming the heading used to disable this check in silence - the
+        # build still said "passed" while nothing was verifying the riyal
+        # conversions at all. A check that cannot find its own section is
+        # broken, not satisfied.
+        r.fail("plan section not found, so its riyal levels went unchecked",
+               "the heading may have been renamed")
         return
 
     def conv(u):
@@ -642,6 +651,130 @@ CORE_SOURCES = (
     # be able to take the whole page down - the copy degrades to "mostly
     # priced" and everything else still publishes.
 )
+
+
+def check_browser_levels_match_config(doc, snap, r):
+    """The thresholds baked into the page's JavaScript must be the config's.
+
+    The live box re-decides WHAT TO DO TODAY in the browser every few
+    seconds. Its levels were typed in by hand - 3400 and 3750 - while the
+    config the hourly emailer reads said 3450. Between $3,400 and $3,450
+    the email said "buy" and the page said "hold", and at exactly the
+    invalidation level the page said BUY while the email said STOP.
+    """
+    import os, json as _json
+    m = re.search(r"var C = (\{[^}]*\})", doc)
+    if not m:
+        r.fail("live config block not found in the page", "")
+        return
+    try:
+        C = _json.loads(m.group(1))
+    except Exception as ex:
+        r.fail("live config block will not parse", str(ex)[:60])
+        return
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    if not os.path.exists(path):
+        r.warn("no config to compare the browser levels against", "")
+        return
+    al = (_json.load(open(path, encoding="utf-8")).get("alerts") or {})
+    want = {"inval": al.get("invalidate"), "buy2": al.get("buy_second"),
+            "chase": al.get("dont_chase")}
+    bad = ["%s: page %s, config %s" % (k, C.get(k), v)
+           for k, v in want.items() if v is not None and C.get(k) != v]
+    if bad:
+        r.fail("the browser acts on different levels than the emailer",
+               "; ".join(bad))
+        return
+    # the comparisons themselves must match the server's bands
+    src = doc[doc.find("function decide"):doc.find("function decide") + 1200]
+    if "g <= C.inval" not in src or "g <= C.buy2" not in src \
+            or "g < C.chase" not in src:
+        r.fail("the browser's price bands do not match the server's",
+               "boundary comparisons differ, so the two disagree at a level")
+        return
+    r.ok("browser and emailer act on the same three levels")
+
+
+def check_no_unconfirmed_holding(doc, snap, r):
+    """The page must never claim the owner bought gold he has not bought.
+
+    The plan shipped for days with a first tranche marked done at $3,630 on
+    27 Nov. No such purchase happened - it was an assumption that hardened
+    into a fact, spread into the position tracker, the chart marker and the
+    action box, and told the reader to sit tight on a holding he did not
+    have. A purchase is the one thing on this page that cannot be derived
+    from a feed: it has to be stated by the owner.
+    """
+    import os, json as _json
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+    if not os.path.exists(path):
+        r.warn("no config to check holdings against", "")
+        return
+    try:
+        cfg = _json.load(open(path, encoding="utf-8"))
+    except Exception as ex:
+        r.fail("config.json will not parse", str(ex)[:80])
+        return
+    tr = ((cfg.get("plan") or {}).get("tranches") or [])
+    done = [t for t in tr if t.get("status") == "done"]
+    unconfirmed = [t for t in done if not t.get("confirmed_by_owner")]
+    if unconfirmed:
+        r.fail("the plan marks a purchase the owner never confirmed",
+               "tranche %s is 'done' without confirmed_by_owner"
+               % ", ".join(str(t.get("n")) for t in unconfirmed))
+        return
+    txt = _text(doc).lower()
+    claims = [p for p in ("you bought", "you are in the market",
+                          "what you paid", "you bought here",
+                          "bought your first") if p in txt]
+    if claims and not done:
+        r.fail("the page says the owner bought gold, but no purchase is recorded",
+               "found: %s" % ", ".join(claims[:3]))
+        return
+    if done:
+        r.ok("%d confirmed purchase(s) recorded" % len(done))
+        return
+    r.ok("no holding claimed and none recorded - consistent")
+
+
+def check_no_silent_checks(doc, snap, r):
+    """No check may finish without reporting anything.
+
+    Renaming a heading from "Your plan" to "A suggested plan" quietly
+    switched off the check that verifies every dollar level converts to
+    riyals correctly: it looked for a section that no longer existed and
+    returned. The gate still printed "passed" with one fewer check running
+    and nothing said so. Re-run each check in isolation and insist it
+    produced at least one result.
+    """
+    import inspect
+    try:
+        src = inspect.getsource(run)
+    except Exception:
+        r.warn("cannot introspect run()", "")
+        return
+    names = sorted(set(re.findall(r"(check_\w+)\s*\(", src)))
+    silent = []
+    for n in names:
+        if n == "check_no_silent_checks":
+            continue
+        fn = globals().get(n)
+        if fn is None:
+            continue
+        probe = Report()
+        try:
+            np_ = len(inspect.signature(fn).parameters)
+            fn(doc, snap, probe) if np_ == 3 else fn(doc, probe)
+        except Exception:
+            continue          # a throwing check is caught elsewhere
+        if not (probe.hard or probe.soft or probe.passed):
+            silent.append(n)
+    if silent:
+        r.fail("a check ran but verified nothing",
+               "%s returned without reporting - probably looking for a "
+               "section or key that was renamed" % ", ".join(silent))
+        return
+    r.ok("all %d checks reported a result" % len(names))
 
 
 def check_readme_count_honest(doc, snap, r):
@@ -1329,6 +1462,9 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_browser_levels_match_config(doc, snap, r)
+    check_no_unconfirmed_holding(doc, snap, r)
+    check_no_silent_checks(doc, snap, r)
     check_readme_count_honest(doc, snap, r)
     check_watchlist_keys_real(doc, snap, r)
     check_sources_present(doc, snap, r)

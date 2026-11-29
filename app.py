@@ -777,14 +777,25 @@ def fetch_rss(url, limit=8):
     return out
 
 
-def newest_first(items, max_age_days=21, keep_min=4):
+HEADLINE_MAX_AGE_DAYS = 21   # selftest reads this; one limit, not two
+
+
+def newest_first(items, max_age_days=None, keep_min=0):
     """Order headlines by date and drop the genuinely old ones.
 
     Google News answers by relevance, not recency, so a story from
     September was sitting under a heading that says "Latest headlines".
-    Anything older than three weeks is dropped - unless that would empty
-    the list, in which case the newest few are kept rather than showing
-    the reader nothing.
+
+    This used to keep the newest four whatever their age, so that the list
+    was never empty. That fallback was the bug: on 29 November it re-admitted
+    a 29 September story, the self-test correctly refused to publish a stale
+    item under a heading that says "Latest", and the whole site stopped
+    updating - price, plan and forecast included - over a decorative news
+    list. Two of the last sixteen scheduled runs died this way.
+
+    Nothing older than the limit is rendered now, even if that leaves the
+    list empty and the section is dropped. `keep_min` is retained only so
+    existing callers keep working; it no longer overrides age.
     """
     from email.utils import parsedate_to_datetime
     now = datetime.now(timezone.utc)
@@ -799,11 +810,10 @@ def newest_first(items, max_age_days=21, keep_min=4):
             when = None
         dated.append((when, it))
     dated.sort(key=lambda p: (p[0] is not None, p[0] or now), reverse=True)
-    fresh = [it for when, it in dated
-             if when is not None and (now - when).days <= max_age_days]
-    if len(fresh) >= keep_min:
-        return fresh
-    return [it for _, it in dated][:max(keep_min, len(fresh))]
+    limit = HEADLINE_MAX_AGE_DAYS if max_age_days is None else max_age_days
+    # An undated story cannot be shown to be recent, so it is not shown.
+    return [it for when, it in dated
+            if when is not None and (now - when).days <= limit]
 
 
 def event_calendar(cfg):

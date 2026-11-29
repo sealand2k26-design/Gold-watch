@@ -25,8 +25,14 @@ import make_report
 OUT_DIR = os.environ.get("SITE_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs"))
 
 FED_FEED = "https://www.federalreserve.gov/feeds/press_monetary.xml"
+# "when:7d" is doing real work here. Without it Google News answers by
+# relevance, and on 29 Nov 2026 eight of the ten stories it returned were
+# over a month old - one was 172 days old. The page then either printed
+# September news under a heading that says "Latest", or refused to publish
+# at all. With the operator, ten of ten come back inside a week.
 WIRE_FEED = ("https://news.google.com/rss/search?"
-             "q=gold+price+OR+%22federal+reserve%22+OR+brent+crude"
+             "q=%28gold+price+OR+%22federal+reserve%22+OR+brent+crude%29"
+             "+when%3A7d"
              "&hl=en-US&gl=US&ceid=US:en")
 
 

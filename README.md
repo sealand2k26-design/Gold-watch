@@ -141,7 +141,7 @@ precisely so a stale number can't quietly masquerade as a live one.
 
 ## The build refuses to publish a broken page
 
-`selftest.py` runs on the finished HTML **before** it is written. 41 checks,
+`selftest.py` runs on the finished HTML **before** it is written. 42 checks,
 including:
 
 * the shop price must read the same in the live box, the shop table, the

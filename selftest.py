@@ -655,6 +655,59 @@ CORE_SOURCES = (
 )
 
 
+def check_stale_news_cannot_block_the_page(doc, snap, r):
+    """A decorative news list must never stop the whole site updating.
+
+    On 29 Nov 2026 Google News returned a story from 29 September. The
+    renderer kept it anyway - it had a "keep the newest four whatever their
+    age" fallback - and the freshness check then correctly refused to
+    publish a stale item under a heading that says "Latest". The result was
+    that price, plan and forecast all stopped updating over a news item.
+    Two of the previous sixteen scheduled runs died this way.
+
+    This feeds the renderer a deliberately ancient story and insists it is
+    dropped rather than printed, so the two can never disagree again.
+    """
+    try:
+        import app as _a
+    except Exception:
+        r.warn("cannot import app to test the headline filter", "")
+        return
+    limit = getattr(_a, "HEADLINE_MAX_AGE_DAYS", None)
+    if limit is None:
+        r.fail("the headline age limit is not declared",
+               "renderer and checker need to read one constant")
+        return
+    from datetime import datetime, timezone, timedelta
+    from email.utils import format_datetime
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(days=limit + 40)
+    recent = now - timedelta(days=1)
+    probe = [{"title": "ancient", "link": "https://example.invalid/old",
+              "published": format_datetime(old)},
+             {"title": "undated", "link": "https://example.invalid/none",
+              "published": ""}]
+    kept = _a.newest_first(list(probe))
+    if any(it.get("title") == "ancient" for it in kept):
+        r.fail("the renderer still keeps stories older than the limit",
+               "a %d-day-old story survived a %d-day limit"
+               % (limit + 40, limit))
+        return
+    if any(it.get("title") == "undated" for it in kept):
+        r.fail("the renderer keeps stories it cannot date",
+               "an undated story cannot be shown to be recent")
+        return
+    kept2 = _a.newest_first(probe + [
+        {"title": "fresh", "link": "https://example.invalid/new",
+         "published": format_datetime(recent)}])
+    if not any(it.get("title") == "fresh" for it in kept2):
+        r.fail("the headline filter drops good stories too",
+               "a 1-day-old story was discarded")
+        return
+    r.ok("stale and undated headlines are dropped, fresh ones kept "
+         "(limit %d days) - a bad news feed cannot freeze the page" % limit)
+
+
 def check_call_visible_and_consistent(doc, snap, r):
     """The call must be findable, and quoted the same way wherever it appears.
 
@@ -1234,7 +1287,15 @@ def check_headlines_fresh(doc, snap, r):
         if when.tzinfo is None:
             when = when.replace(tzinfo=timezone.utc)
         age = (now - when).days
-        if age > 30:
+        # Read the renderer's own limit rather than keeping a second
+        # number here. The two used to be 21 and 30, so a story could be
+        # stale enough to fail the gate but fresh enough to be rendered.
+        try:
+            import app as _a
+            limit = getattr(_a, "HEADLINE_MAX_AGE_DAYS", 21)
+        except Exception:
+            limit = 21
+        if age > limit:
             old.append((d.strip(), age))
     if old:
         r.fail("stale story under \"Latest headlines\"",
@@ -1672,6 +1733,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
     check_call_dated_and_fresh(doc, snap, r)

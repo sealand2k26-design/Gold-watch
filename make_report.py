@@ -115,6 +115,20 @@ def entry_summary(price, fx=3.75):
            format(chase, ",.0f"), format(stop, ",.0f")))
 
 
+def _wires_block(rows):
+    """Render the headlines section, or nothing at all if there are none.
+
+    The news list is decorative. It must never be the reason the page looks
+    half-built, and it must never be the reason the page fails to publish.
+    """
+    if not (rows or "").strip():
+        return ""
+    return ('<h2 id="s-latest-headlines" style="font-size:19px;margin:0 0 10px">'
+            'Latest headlines</h2>'
+            '<ul style="padding-left:20px;font-size:13.5px;margin-bottom:30px">'
+            '%s</ul>' % rows)
+
+
 def call_card(posterior, scen_defs, spot):
     """A short version of the call, high on the page.
 
@@ -2831,8 +2845,7 @@ def render(snap, news):
   <h2 style="font-size:19px;margin:0 0 10px">Latest from the Fed</h2>
   <ul style="padding-left:20px;font-size:13.5px;margin-bottom:22px">%(fed)s</ul>
 
-  <h2 style="font-size:19px;margin:0 0 10px">Latest headlines</h2>
-  <ul style="padding-left:20px;font-size:13.5px;margin-bottom:30px">%(wires)s</ul>
+  %(wiresblock)s
 
   <div style="border-top:1px solid #ddd;padding-top:14px;color:#888;font-size:12px">
     Prices from Yahoo Finance; interest rates and inflation from the US Federal Reserve's database.
@@ -2898,7 +2911,10 @@ def render(snap, news):
         "inval": money(fc.get("invalidation")),
         "path": path_rows,
         "fed": feed(news.get("fed", [])),
-        "wires": feed(news.get("wires", []), 6),
+        # A heading that says "Latest headlines" with nothing under it looks
+        # broken, and that is exactly what happens when every story the feed
+        # returned was too old to show. Drop the whole section instead.
+        "wiresblock": _wires_block(feed(news.get("wires", []), 6)),
     }
 
     return add_nav(wrap_tables(doc))

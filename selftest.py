@@ -638,6 +638,9 @@ CORE_SOURCES = (
     "Nasdaq 100", "GLD gold ETF", "Oracle share price", "Nvidia share price",
     "Sona Gold", "Saudi 24k", "US dollar / Saudi riyal",
     "Shop counter rate, 24k", "Gold move, last full session",
+    # NOT core: the Fed-odds feed is a third-party convenience. It must never
+    # be able to take the whole page down - the copy degrades to "mostly
+    # priced" and everything else still publishes.
 )
 
 
@@ -687,6 +690,35 @@ def check_shop_traced(doc, snap, r):
                ", ".join(missing))
     else:
         r.ok("all %d shop karats traced to the retailer and its stamp" % len(rates))
+
+
+def check_fed_odds_consistent(doc, snap, r):
+    """Every mention of the hike odds must be the one live figure.
+
+    The event copy used to hardcode "~98% priced" while the sources table
+    carried the live number. Two percentages for the same question, one of
+    them frozen in a config file written days earlier.
+    """
+    fo = (snap.get("indicators") or {}).get("fedodds") or {}
+    live = fo.get("value")
+    txt = _text(doc)
+    if live is None:
+        if re.search(r"Hike is (?:about )?\d+% priced", txt):
+            r.fail("hike odds quoted with no live feed behind them", "")
+        return
+    said = set()
+    for m in re.finditer(r"Hike is (?:about )?(\d+(?:\.\d)?)% priced", txt):
+        said.add(float(m.group(1)))
+    for m in re.finditer(r"Dec FOMC hike odds[^\d]{0,24}(\d+(?:\.\d)?)%", txt):
+        said.add(float(m.group(1)))
+    bad = [v for v in said if abs(v - live) > 1.0]
+    if bad:
+        r.fail("hike odds disagree across the page",
+               "live feed says %.1f%%, page also says %s"
+               % (live, ", ".join("%.1f%%" % v for v in bad)))
+    elif said:
+        r.ok("hike odds consistent everywhere (%.1f%%, median of %s venues)"
+             % (live, fo.get("n_ok", "?")))
 
 
 def check_freshness_honest(doc, snap, r):
@@ -870,6 +902,7 @@ def run(doc, snap):
     check_spread_claims(doc, snap, r)
     check_sources_present(doc, snap, r)
     check_shop_traced(doc, snap, r)
+    check_fed_odds_consistent(doc, snap, r)
     return r
 
 

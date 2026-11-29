@@ -928,6 +928,63 @@ def refresh_spot_daily(days=150):
     return {"days": good, "fetched": len(todo)}
 
 
+def fed_odds():
+    """What the market really prices for the next Fed meeting, live.
+
+    This was the last genuinely market-moving number on the page that was
+    typed in by hand. CME sells its FedWatch feed, but a free publisher
+    carries the same question priced on three venues at once - Kalshi,
+    Polymarket and an inversion of CME fed funds futures - so the page can
+    take a median instead of trusting any single book, exactly as it does
+    with the gold price itself.
+    """
+    url = ("https://predictionmarketspicks.com/api/public/fed-divergence"
+           "?format=csv")
+    r = session("plain").get(url, timeout=(6, 14))
+    r.raise_for_status()
+    lines = [x for x in r.text.strip().splitlines() if x.strip()]
+    if len(lines) < 3:
+        raise ValueError("Fed odds: feed returned no rows")
+    head = [h.strip() for h in lines[0].split(",")]
+    idx = {k: head.index(k) for k in
+           ("day", "meeting_date", "outcome", "venue", "probability")
+           if k in head}
+    if len(idx) < 5:
+        raise ValueError("Fed odds: unexpected columns")
+    rows = []
+    for ln in lines[1:]:
+        p = ln.split(",")
+        if len(p) <= max(idx.values()):
+            continue
+        try:
+            rows.append((p[idx["day"]], p[idx["meeting_date"]],
+                         p[idx["outcome"]], p[idx["venue"]],
+                         float(p[idx["probability"]])))
+        except ValueError:
+            continue
+    if not rows:
+        raise ValueError("Fed odds: no parsable rows")
+    meeting = max(r[1] for r in rows)
+    day = max(r[0] for r in rows if r[1] == meeting)
+    per = {}
+    for d, mtg, outcome, venue, prob in rows:
+        if d != day or mtg != meeting:
+            continue
+        if outcome.startswith("HIKE"):
+            per[venue] = per.get(venue, 0.0) + prob
+    per = {k: round(v * 100, 1) for k, v in per.items() if 0.0 <= v <= 1.0001}
+    if not per:
+        raise ValueError("Fed odds: no hike probabilities found")
+    vals = sorted(per.values())
+    n = len(vals)
+    med = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2.0
+    return {"value": round(med, 1), "each": per, "n_ok": n,
+            "meeting": meeting, "their_date": day, "unit": "%",
+            "source": "Kalshi, Polymarket and CME fed funds futures "
+                      "(median of %d), via predictionmarketspicks.com" % n,
+            "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
 def spot_session():
     """The previous *session* close for spot gold, from a dated feed.
 
@@ -1709,6 +1766,7 @@ def build_snapshot():
         "fxlive": lambda: cached("fxlive", fx_live),
         "spotchg": lambda: cached("spotchg", spot_change),
         "spotsess": lambda: cached("spotsess", spot_session),
+        "fedodds": lambda: cached("fedodds", fed_odds),
         "session": lambda: market_state(),
         "token":   lambda: cached("token", token_gold),
         "retail":  lambda: cached("retail", sona_rates),

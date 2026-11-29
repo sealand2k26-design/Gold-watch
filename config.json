@@ -90,14 +90,6 @@
       "unit": "t",
       "note": "US ETF selling pressure. Stabilisation here lifts the ceiling.",
       "source": "SPDR"
-    },
-    "fed_hike_odds_dec": {
-      "value": 98.0,
-      "asof": "2026-11-26",
-      "label": "Dec FOMC hike odds",
-      "unit": "%",
-      "note": "CME FedWatch. Fully priced means the hike itself moves nothing; guidance is the event.",
-      "source": "CME FedWatch"
     }
   },
   "baseline": {
@@ -134,8 +126,9 @@
     {
       "date": "2026-12-09",
       "label": "FOMC decision",
-      "why": "Hike is ~98% priced. The 2027 guidance is the event.",
-      "key": true
+      "why": "Hike is {FEDODDS} priced. The 2027 guidance is the event.",
+      "key": true,
+      "why_live": "fedodds"
     },
     {
       "date": "2026-12-10",

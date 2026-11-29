@@ -288,6 +288,7 @@ SOURCE_OF = {
     "gold":     ("Gold futures (COMEX GC=F)",  "Yahoo Finance", "market"),
     "spotchg":  ("Gold move since midnight",   "Kraken, 24-hour market", "market24"),
     "spotsess": ("Gold move, last full session", "currency-api dated XAU/USD", "market"),
+    "fedodds":  ("Dec FOMC hike odds", "prediction markets + fed funds futures", "published_rate"),
     "brent":    ("Brent crude oil",            "Yahoo Finance", "market"),
     "dxy":      ("US dollar index",            "Yahoo Finance", "market"),
     "silver":   ("Silver",                     "Yahoo Finance", "market"),
@@ -315,6 +316,23 @@ def _age_hours(stamp):
         except Exception:                                  # noqa: BLE001
             continue
     return None
+
+
+def _fill_live(txt, snap):
+    """Substitute live figures into event copy.
+
+    An event blurb that hardcodes "~98% priced" becomes a second, staler
+    opinion the moment the sources table carries the real number. One figure,
+    one origin: the copy asks for it by name and gets today's value.
+    """
+    if not txt or "{" not in txt:
+        return txt
+    ind = (snap or {}).get("indicators") or {}
+    fo = ind.get("fedodds") or {}
+    v = fo.get("value")
+    return txt.replace("{FEDODDS}",
+                       ("about %s%%" % format(v, ".0f")) if v is not None
+                       else "mostly")
 
 
 def _stamp_txt(stamp):
@@ -603,7 +621,7 @@ def countdown_block(snap, news):
         other = ('<div style="font-size:12.5px;color:#777;margin-top:6px">'
                  'Before that: <b>%s</b> on %s &mdash; %s</div>'
                  % (e(nxt.get("label", "")), e(nxt.get("date", "")),
-                    e(nxt.get("why", ""))))
+                    e(_fill_live(nxt.get("why", ""), snap))))
 
     return (
         '<div style="border:1px solid #e3d9b0;background:#fffdf5;border-radius:8px;'
@@ -632,7 +650,7 @@ def countdown_block(snap, news):
         'tick(); setInterval(tick,1000);'
         '})();'
         '</script>'
-        % (e(key.get("label", "")), d, h, e(key.get("why", "")), other,
+        % (e(key.get("label", "")), d, h, e(_fill_live(key.get("why", ""), snap)), other,
            int(when.timestamp()))
     )
 
@@ -736,9 +754,14 @@ def sources_block(snap):
         elif key == "spotsess":
             val = v.get("session_pct")
             val = ("%+.2f%%" % val) if val is not None else None
+        elif key == "fedodds":
+            val = v.get("value")
+            val = ("%s%%" % format(val, ".1f")) if val is not None else None
         else:
             val = v.get("price", v.get("value"))
         stamp = v.get("asof") or v.get("date")
+        if key == "fedodds":
+            stamp = v.get("their_date") or stamp
         if key == "spotsess":
             # the row describes a past session, so it must carry THAT date,
             # not the moment we happened to fetch it - otherwise a Friday
@@ -748,6 +771,8 @@ def sources_block(snap):
             continue
         if key == "spot":
             src = "median of %s independent feeds" % (v.get("n_ok") or "?")
+        if key == "fedodds":
+            src = v.get("source") or src
         add(label, val, stamp, src, kind)
 
     # the exchange rates actually used, not the ones merely fetched
@@ -780,8 +805,7 @@ def sources_block(snap):
     # Anything not read from a market is named as such, with the day it was typed.
     # The label and unit come from config so they can never drift away from the
     # number they describe.
-    for _mk in ("oracle_cds_bp", "cb_buying_tonnes_q", "coreweave_2031_yield",
-                "fed_hike_odds_dec"):
+    for _mk in ("oracle_cds_bp", "cb_buying_tonnes_q", "coreweave_2031_yield"):
         _m = (_manual or {}).get(_mk) or {}
         if _m.get("value") is None:
             continue
@@ -2188,7 +2212,7 @@ def render(snap, news):
             '<td style="padding:9px 10px;border-bottom:1px solid #eee">'
             '<b style="font-size:14px">%s</b><br>'
             '<span style="color:#666;font-size:12.5px">%s</span></td></tr>'
-            % (e(x.get("date")), e(when), e(x.get("label")), e(x.get("why", "")))
+            % (e(x.get("date")), e(when), e(x.get("label")), e(_fill_live(x.get("why", ""), snap)))
         )
     events = "".join(ev)
 

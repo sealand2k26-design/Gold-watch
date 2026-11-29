@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 19:26:18 UTC",
+ "generated": "2026-11-29 20:17:09 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -245,7 +245,7 @@
   },
   "fedodds": {},
   "fxlive": {
-   "asof": "2026-11-29T19:26:15Z",
+   "asof": "2026-11-29T20:17:07Z",
    "inr": 92.9711,
    "n_ok": 3,
    "n_tried": 3,
@@ -280,7 +280,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T19:26:16Z",
+   "asof": "2026-11-29T20:17:08Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -479,7 +479,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T19:26:16Z",
+   "asof": "2026-11-29T20:17:08Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -537,7 +537,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T19:26:17Z",
+    "asof": "2026-11-29T20:17:09Z",
     "each": [
      {
       "rows": {
@@ -570,7 +570,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T19:26:17Z",
+    "asof": "2026-11-29T20:17:09Z",
     "each": [
      {
       "rows": {
@@ -625,7 +625,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T19:26:16Z",
+   "asof": "2026-11-29T20:17:08Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -645,7 +645,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T19:26:15Z",
+   "asof": "2026-11-29T20:17:07Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -661,7 +661,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T19:26:16Z",
+   "asof": "2026-11-29T20:17:08Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -690,11 +690,11 @@
    "spread_usd": 1.02
   },
   "spotchg": {
-   "asof": "2026-11-29T19:26:15Z",
-   "change_pct": 0.38
+   "asof": "2026-11-29T20:17:07Z",
+   "change_pct": 0.35
   },
   "spotsess": {
-   "asof": "2026-11-29T19:26:15Z",
+   "asof": "2026-11-29T20:17:08Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -703,21 +703,21 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T19:26:15Z",
+   "asof": "2026-11-29T20:17:07Z",
    "n_ok": 3,
-   "price": 3662.93,
+   "price": 3662.28,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3662.93
+     "price": 3662.28
     },
     {
      "name": "Kraken XAUT",
-     "price": 3661.05
+     "price": 3661.65
     },
     {
      "name": "OKX PAXG",
-     "price": 3666.7
+     "price": 3665.4
     }
    ]
   },
@@ -744,7 +744,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T19:26:15Z",
+   "inr_asof": "2026-11-29T20:17:07Z",
    "usdinr": 92.9711,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -911,7 +911,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": -506,
+    "in_mins": -557,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",

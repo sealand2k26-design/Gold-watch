@@ -637,6 +637,7 @@ CORE_SOURCES = (
     "Spot gold", "Gold futures", "Brent crude", "US dollar index", "Silver",
     "Nasdaq 100", "GLD gold ETF", "Oracle share price", "Nvidia share price",
     "Sona Gold", "Saudi 24k", "US dollar / Saudi riyal",
+    "Shop counter rate, 24k", "Gold move, last full session",
 )
 
 
@@ -662,6 +663,30 @@ def check_sources_present(doc, snap, r):
         r.fail("sources table unexpectedly short", "%d rows, expected 24+" % rows)
     else:
         r.ok("all %d core sources present (%d rows)" % (len(CORE_SOURCES), rows))
+
+
+def check_shop_traced(doc, snap, r):
+    """Every karat the page quotes a shop price for must be traceable.
+
+    The sources table listed only the 22k counter rate while the live box,
+    the break-even table and the dealer checker all lead with 24k - leaving
+    the single most-read number on the page without a row stating where it
+    came from or when the shop published it.
+    """
+    sec = _section(doc, "Where these numbers come from", 40000)
+    rates = ((snap.get("indicators") or {}).get("retail") or {}).get("rates") or {}
+    if not sec or not rates:
+        return
+    txt = _text(sec)
+    missing = []
+    for k, v in sorted(rates.items()):
+        if format(float(v), ",.2f") not in txt:
+            missing.append("%sk (%s)" % (k, format(float(v), ",.2f")))
+    if missing:
+        r.fail("shop rates quoted but not traced in the sources table",
+               ", ".join(missing))
+    else:
+        r.ok("all %d shop karats traced to the retailer and its stamp" % len(rates))
 
 
 def check_freshness_honest(doc, snap, r):
@@ -844,6 +869,7 @@ def run(doc, snap):
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
     check_sources_present(doc, snap, r)
+    check_shop_traced(doc, snap, r)
     return r
 
 

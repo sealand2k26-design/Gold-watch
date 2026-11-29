@@ -317,6 +317,20 @@ def _age_hours(stamp):
     return None
 
 
+def _stamp_txt(stamp):
+    """Render a timestamp without amputating a publisher's own wording.
+
+    ISO stamps are cut to minute precision because the seconds are noise.
+    But a publisher's own stamp is prose - "their stamp 29-11-26" - and the
+    same blind slice turned it into "their stamp 29-1", which reads like a
+    broken date rather than a source's publication day.
+    """
+    s = str(stamp or "-").replace("T", " ")
+    if re.match(r"^\d{4}-\d{2}-\d{2}[ ]\d{2}:\d{2}", s):
+        return s[:16]
+    return s
+
+
 def _freshness(kind, hrs, mkt_open=True):
     """Say in plain words why a number carries the timestamp it does."""
     if kind == "published_rate":
@@ -710,7 +724,7 @@ def sources_block(snap):
             'color:%s">%s</td>'
             '<td style="padding:6px 8px;border-bottom:1px solid #eee;color:#999;'
             'font-size:11.5px">%s</td></tr>'
-            % (e(label), e(val), e(str(stamp or "-")[:16].replace("T", " ")),
+            % (e(label), e(val), e(_stamp_txt(stamp)),
                colour, tag, e(src))
         )
 
@@ -788,11 +802,15 @@ def sources_block(snap):
             "published_rate")
 
     ret = ind.get("retail") or {}
-    if (ret.get("rates") or {}).get("22"):
-        add("Shop counter rate, 22k", format(ret["rates"]["22"], ",.2f"),
-            "their stamp %s" % (ret.get("their_stamp") or "today"),
-            "%s, read from their site" % ret.get("name", "local retailer"),
-            "published_rate")
+    # Trace every karat the page quotes, 24k first. The live box, the
+    # break-even table and the dealer checker all lead with 24k, so tracing
+    # only the 22k left the most-read number on the page unsourced.
+    for _k in ("24", "22", "21", "18"):
+        if (ret.get("rates") or {}).get(_k):
+            add("Shop counter rate, %sk" % _k, format(ret["rates"][_k], ",.2f"),
+                "their stamp %s" % (ret.get("their_stamp") or "today"),
+                "%s, read from their site" % ret.get("name", "local retailer"),
+                "published_rate")
 
     if not rows:
         return ""

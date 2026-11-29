@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-29 09:19:50 UTC",
+ "generated": "2026-11-29 09:20:05 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -244,7 +244,7 @@
    "value": 3.88
   },
   "fedodds": {
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:03Z",
    "each": {
     "futures": 98.6,
     "kalshi": 96.0,
@@ -258,7 +258,7 @@
    "value": 96.2
   },
   "fxlive": {
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:03Z",
    "inr": 92.98,
    "n_ok": 3,
    "n_tried": 3,
@@ -293,7 +293,7 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-29T09:19:49Z",
+   "asof": "2026-11-29T09:20:03Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
@@ -492,7 +492,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-29T09:19:49Z",
+   "asof": "2026-11-29T09:20:03Z",
    "each": {
     "bankbazaar.com": {
      "22": 11820.0,
@@ -550,7 +550,7 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-29T09:19:50Z",
+    "asof": "2026-11-29T09:20:04Z",
     "each": [
      {
       "rows": {
@@ -583,7 +583,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-29T09:19:50Z",
+    "asof": "2026-11-29T09:20:04Z",
     "each": [
      {
       "rows": {
@@ -638,7 +638,7 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-29T09:19:49Z",
+   "asof": "2026-11-29T09:20:03Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
@@ -658,7 +658,7 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:02Z",
    "next_change": "2026-11-29T22:00:00Z",
    "next_change_epoch": 1795989600,
    "open": false
@@ -674,7 +674,7 @@
   },
   "spot": {
    "ask": 3653.75,
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:03Z",
    "bid": 3653.24,
    "n_ok": 2,
    "n_tried": 3,
@@ -703,11 +703,11 @@
    "spread_usd": 1.0
   },
   "spotchg": {
-   "asof": "2026-11-29T09:19:48Z",
-   "change_pct": -0.17
+   "asof": "2026-11-29T09:20:02Z",
+   "change_pct": -0.15
   },
   "spotsess": {
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:03Z",
    "prev_close": 3654.49,
    "prior_close": 3655.08,
    "prior_date": "2026-11-27",
@@ -716,17 +716,17 @@
    "their_date": "2026-11-28"
   },
   "token": {
-   "asof": "2026-11-29T09:19:48Z",
+   "asof": "2026-11-29T09:20:03Z",
    "n_ok": 3,
-   "price": 3643.63,
+   "price": 3643.66,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3643.63
+     "price": 3643.66
     },
     {
      "name": "Kraken XAUT",
-     "price": 3642.25
+     "price": 3642.15
     },
     {
      "name": "OKX PAXG",
@@ -757,7 +757,7 @@
   "basis": "spot",
   "futures_usd_oz": 3668.5,
   "fx": {
-   "inr_asof": "2026-11-29T09:19:48Z",
+   "inr_asof": "2026-11-29T09:20:03Z",
    "usdinr": 92.98,
    "usdsar": 3.75,
    "usdsar_market": 3.7512
@@ -929,7 +929,7 @@
    {
     "date": "2026-11-29",
     "days": 0,
-    "in_mins": 100,
+    "in_mins": 99,
     "key": true,
     "label": "OPEC+ ministers meet",
     "local": "14:00",
@@ -1034,11 +1034,6 @@
   ],
   "wires": [
    {
-    "link": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBoWi1hcUJCNEFtNHNhRm5SOFRaSDRtVjhwOEtWQ0NkZWk2ZnVmT1hoRUQyX3FiOGlnWndqcGFKcWxtUzBXR3VGLTMtTThDXzVBRHNVczNCN3NTaHVycjBUc2E2VEdxODZZSkpMNTV0UFVocHh4?oc=5",
-    "published": "Thu, 26 Nov 2026 16:02:00 GMT",
-    "title": "Gold Rate in UAE Today Holds at AED 430.25 as Traders Weigh Oil and Fed Risks - Markets.com"
-   },
-   {
     "link": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE9pMFJJRFZ0LVl5UHRWTkJPeGFpRkdzeUQxVVo5YlNDYncwSWJXR3VCUVdGaDZOVFVialZIcnU5Rkx6eVdQaktDZXZybjRBVzlDMUVuTA?oc=5",
     "published": "Thu, 26 Nov 2026 01:02:54 GMT",
     "title": "Brent Crude Jumps 3.5% on Middle East Supply Fears; Gold Falls - bloomingbit"
@@ -1054,9 +1049,29 @@
     "title": "Gold, silver reverse early losses as Wall Street rebounds ahead of Thanksgiving - Kitco PM Report - Kitco"
    },
    {
-    "link": "https://news.google.com/rss/articles/CBMivgFBVV95cUxPOUp0cFVSZ2RUU2QxeDJYaklxUVk5UTdNT2dyU0RYRHhoR0ZiUzRWTWZQc01pSUFKdzZEa3YzWU5EOFA0MEs2NnVnV2tON1IwOWw5UzgyOXktcGtzVUpkSHVjVlhlXzBTYkNEaEotQUlha01iZkpNWktaUUdVMzhuZHM2RkxiMzg5THBfUjFRSUpFUDZKcGhoX21BTXZEVGlKcGljWUhhZkQwRldhTmQ3cVVBX0VaUWR2SVJCYWFR?oc=5",
+    "link": "https://news.google.com/rss/articles/CBMi6wFBVV95cUxNZjMxUFlyX1VhUTJkU0I5azVGbF9qOUlMa0xtNTNVc0pnU1oxR05yZDRITDZteWxKb3I5c2ZnWjh2bHprTGRRWDRwQkVKVnd2NDFSWHl6T2M2ODNnTkVkOGdRY2VPQ05nbEVOdEVoclcxVjhBUHFwS1NKdUNteENMcVdJMzlYYlFSVHJyV3pzcm1BYUs4c1pQY0dxaWN0T1ZzZGZEQnpkUG9tZWdxbm9pZXdEcnhzdU5rV182c0J5NDNoeThSYjk4dnEwZXNjMTVSOVFxRHRyRTg0UGVUblJRV0RiWmJ6bEVwcDY00gHyAUFVX3lxTE02WlJzVGNUX1FrLVBQT2R5RnZXV213TUNocTZMRW9rZnljZ1lwaHJVRlVOc2NfaDZFcGl5bVV1c01Idmk4Y3VOd1pobDFkbTlhaXhOSHNCNFpteE04MkZBcmhTWkJqOFQzc2FoSTM0eG9ZX0pJS3NaU0hvLUNNV1FpaFJFaGVJcUdxVFhVNkgwQ1RSU2Y1QU9laF9iaGZaUlEtbHhhV3BUUDh3WjltcnI3VWZLcTUxUmNhb3pvdFQ5Q1l0YnhCU2l6MGZ2UUtUT3JBZzNBcjc3M1pIMTQyV2l0YXduZGJYSk1WMkYzcGpjZ0t3?oc=5",
+    "published": "Wed, 25 Nov 2026 08:39:34 GMT",
+    "title": "What is driving fall in gold, silver & crude oil? Fed rate hike fears weigh - BusinessLine"
+   },
+   {
+    "link": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPenF6LTV0TWdncXg5WDBQNS1Dc2lSVEUwNmpsRzR0UGg4a0VOM21NN2hTNnN1Mk1fZDhmcWs1WU41UW9qcUFieEJnemYyRTdhZy1hakhLbHRXemltSTFVTnBFaEhLdDR5LTYyeElnTjBKdEVNeUFXRnFEQlh5bWllNU1vOEw3eHlaRXZBZzV1WlNXUWd6R3BHdmlTajdyZUJueU5vNTlCUmhvclZtLVRlamJyel9USGM?oc=5",
+    "published": "Mon, 23 Nov 2026 14:18:04 GMT",
+    "title": "Gold price rallies above $3,600 as AI selloff reshapes Fed outlook - Kitco AM Report - Kitco"
+   },
+   {
+    "link": "https://news.google.com/rss/articles/CBMiswFBVV95cUxNeldGOUZfc0ZTLUtjTkpuLUN3c2lpYnB1SEIwRS1aVnZ2bGNQQndUblBPdG5yZ0NIZDZLMGNxWFRYSDdEaWNXZGVLUmhMWnRWWVoxYVJJck9qZkFaRVB0VzRMajA4Slk1Z2lsVWdOQTZfWmlFbFRFXzY0NndkVUJfaHIxeERYT0IxaDJGRmI4M20zdWRyQXZxcUxsS0w0MGJzYzE2UzF6U096eUROM1ZJRjl1MA?oc=5",
+    "published": "Mon, 23 Nov 2026 01:57:42 GMT",
+    "title": "Gold Price Forecast: Selloff Echoes 2022 as Fed Hike Fears Grow - FXEmpire"
+   },
+   {
+    "link": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNOHlpb0xtblhxMVdhVkM0ZWtJb19QV1hGbGN4UHh6YnVmZ01HcjVXTDZzUVcwbWhzdGt5TmtPM08xclJ4N1hyclFtMUJ1Yjk5Q1NsWF9Bc2ZYTjNzX0xpN0ZkbjFmekV0SS1GUmphX29XTkdQSHRNd2h6ZVhUeG9mMlNsbVVaZ3VjblVVOVN3V05DVTVZSTVXWU1JelNqekh2QmxXStIBqgFBVV95cUxQQk1TTFJlRGJvaFNSX3dLLU9RdWl1QXhlUmlRb21FbTJsbmpLdkk5UXhIdWtFeHNRRVBVVFBNSFB6U1poeVptQnNLR0dmeWcwSkdjMjMxLThDcFQ1aVU2Mml5enZUREhqazQybUFEbTF0SEhYR09pbVhJbGtGMVcyNXdQZGdCQmdUREZjSGZKaEJJY295U1VwUU5qTTAtUnduUU96ZFRIekc1QQ?oc=5",
     "published": "Wed, 11 Nov 2026 08:00:00 GMT",
-    "title": "Gold, silver rebound after CPI-driven selloff, Hormuz tensions lift crude oil - Kitco AM Report - Kitco"
+    "title": "Gold drops to over one-year low as fading Middle East peace hopes fan inflation fears - CNBC"
+   },
+   {
+    "link": "https://news.google.com/rss/articles/CBMisAFBVV95cUxNbEdIVXlJc2RaUEw2RmFrR2FZcXYzYlBKUG9Cdl9WUVFfalVxT0hGcGFCdW1DS3JMT2daanhDYktBeXVGNGt5TGlsOGZJVWVSMFpnT3ZVa2RBUjZYakRlVlQ3SXd1ZkpTQVNXVkpoNUZoemdycWY0MG02dVk0cWRuWG4taG5VMm9kbEluSHctTVZVMXJwWXNWSWdVcmxQeWtRSW1EWDQ2dTJ6QVV2TzhoeQ?oc=5",
+    "published": "Mon, 09 Nov 2026 08:00:00 GMT",
+    "title": "Gold climbs more than 1% as inflation fears ease on lower crude prices - Reuters"
    }
   ]
  },

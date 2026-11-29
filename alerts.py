@@ -111,7 +111,13 @@ def main():
     now = time.time()
     print("spot $%.2f  =  %.2f SAR/g 24k" % (spot, sar))
 
+    # Once the thesis is dead, "your buy level is hit" is the wrong thing to
+    # send. At exactly the invalidation price both rules matched and the
+    # owner would have received two emails telling him opposite things.
+    _inv = float((cfg.get("alerts") or {}).get("invalidate", 0) or 0)
     for r in rules(cfg):
+        if r["id"] == "buy_second" and _inv and spot <= _inv:
+            continue
         hit = spot <= r["level"] if r["cmp"] == "below" else spot >= r["level"]
         st = state.get(r["id"]) or {}
         last = float(st.get("fired_at") or 0)

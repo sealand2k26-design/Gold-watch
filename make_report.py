@@ -1498,6 +1498,60 @@ def accuracy_block(snap):
     )
 
 
+# What the page promises to carry. Kept beside the renderer so the banner
+# and the self-test cannot drift apart about what "missing" means.
+EXPECTED_FEEDS = {
+    "spot":      ["Spot gold"],
+    "gold":      ["Gold futures"],
+    "brent":     ["Brent crude"],
+    "dxy":       ["US dollar index"],
+    "silver":    ["Silver"],
+    "ndx":       ["Nasdaq 100"],
+    "gldetf":    ["GLD gold ETF"],
+    "orcl":      ["Oracle share price"],
+    "nvda":      ["Nvidia share price"],
+    "retail":    ["Sona Gold shop rates", "Shop counter rate, 24k"],
+    "published": ["Saudi 24k published rates"],
+    "spotsess":  ["Gold move, last full session"],
+    "inretail":  ["India market rate"],
+    "fedodds":   ["Dec FOMC hike odds"],
+}
+
+
+def missing_block(snap):
+    """Say out loud when a source did not answer.
+
+    The build used to refuse to publish at all if any one of these was
+    absent, which meant a shop's website being down for an hour froze the
+    whole page - the owner would read a day-old gold price with nothing
+    telling him it was old. Publishing without it is better, but only if
+    the gap is stated. Silence was the original bug.
+    """
+    ind = (snap or {}).get("indicators") or {}
+    gone = []
+    for key, name in EXPECTED_FEEDS.items():
+        v = ind.get(key)
+        if not v or (isinstance(v, dict) and not any(
+                v.get(f) is not None
+                for f in ("price", "value", "rates", "karats", "session_pct",
+                          "ksa", "india"))):
+            gone.extend(name)
+    if not gone:
+        return ""
+    return (
+        '<div style="border:1px solid #e8c9a0;background:#fff8ef;'
+        'border-radius:8px;padding:11px 14px;margin:0 0 16px">'
+        '<div style="font-size:11px;letter-spacing:.9px;text-transform:uppercase;'
+        'color:#9a6b2f;font-weight:700;margin-bottom:3px">'
+        'Could not reach %d source%s this time</div>'
+        '<div style="font-size:13px;color:#555;line-height:1.5">'
+        '%s did not answer when this page was built, so %s figures are '
+        'missing below. Everything else on the page is current. '
+        'It will try again within the hour.</div></div>'
+        % (len(gone), "" if len(gone) == 1 else "s",
+           e(", ".join(gone)), "that" if len(gone) == 1 else "those"))
+
+
 def staleness_block(snap):
     """Warn the reader if the robot has stopped refreshing this page.
 
@@ -2443,6 +2497,7 @@ def render(snap, news):
   %(reactive)s
 
   %(stale)s
+  %(missing)s
 
   %(live)s
 
@@ -2534,6 +2589,7 @@ def render(snap, news):
         "local": local_block(snap),
         "reactive": reactive_block(snap, load_cfg()),
         "stale": staleness_block(snap),
+        "missing": missing_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),
         "breakeven": breakeven_block(snap),

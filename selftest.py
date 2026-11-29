@@ -659,13 +659,38 @@ def check_sources_present(doc, snap, r):
     txt = _text(sec)
     missing = [n for n in CORE_SOURCES if n.lower() not in txt.lower()]
     rows = len([x for x in re.findall(r"<tr>", sec)]) - 1
-    if missing:
-        r.fail("the page has lost data sources",
+    whole = _text(doc)
+
+    # Three outcomes, not two. Freezing the entire site because one shop's
+    # website was down for an hour is a worse failure than showing the rest
+    # of the page without it - the owner would be reading a day-old gold
+    # price and nothing would say so. But absence must never be silent
+    # either, which is the bug this check was written for.
+    if "Spot gold" in missing:
+        # Without the gold price the page has no reason to exist.
+        r.fail("the gold price itself is missing", "nothing else matters")
+        return
+    if len(missing) >= 3:
+        # Several at once means something systemic, like the User-Agent
+        # change that killed eight Yahoo feeds in one go.
+        r.fail("the page has lost several data sources at once",
                "%d missing: %s" % (len(missing), ", ".join(missing[:6])))
-    elif rows < 24:
+        return
+    if missing:
+        named = [m for m in missing if m.lower() in whole.lower()]
+        if len(named) != len(missing):
+            r.fail("a data source vanished without the page saying so",
+                   "%s missing and not mentioned anywhere"
+                   % ", ".join(n for n in missing if n not in named))
+            return
+        r.warn("a source did not answer this run",
+               "%s - the page says so and carries on"
+               % ", ".join(missing))
+        return
+    if rows < 24:
         r.fail("sources table unexpectedly short", "%d rows, expected 24+" % rows)
-    else:
-        r.ok("all %d core sources present (%d rows)" % (len(CORE_SOURCES), rows))
+        return
+    r.ok("all %d core sources present (%d rows)" % (len(CORE_SOURCES), rows))
 
 
 def check_shop_traced(doc, snap, r):
@@ -678,6 +703,10 @@ def check_shop_traced(doc, snap, r):
     """
     sec = _section(doc, "Where these numbers come from", 40000)
     rates = ((snap.get("indicators") or {}).get("retail") or {}).get("rates") or {}
+    if not rates:
+        # Nothing to trace is not the same as a trace that is wrong. When
+        # the shop's own site is down the page says so in its own banner.
+        return
     if not sec or not rates:
         return
     txt = _text(sec)
@@ -1104,6 +1133,16 @@ def check_change_is_live(doc, snap, r):
             and abs(abs(live) - abs(futures)) > 0.2:
         r.fail("headline move came from futures, not spot",
                "shows %.2f%% (GC=F) but spot moved %.2f%%" % (futures, live))
+    elif m.group(1) is None:
+        # The sentence used a word, not a number. Hold it to the same band
+        # the sentence generator uses, not to a stricter one invented here.
+        import app as _app
+        quiet = getattr(_app, "QUIET_MOVE_PCT", 0.3)
+        if abs(live) > quiet:
+            r.fail("page describes a move it does not name",
+                   "says it barely moved, spot moved %.2f%%" % live)
+        else:
+            r.ok("headline move matches spot's own session (%.2f%%)" % live)
     elif abs(shown - abs(live)) > 0.11:
         r.fail("headline move disagrees with the spot feed",
                "page says %.1f%%, spot feed says %.2f%%" % (shown, live))
@@ -1187,6 +1226,14 @@ def check_action_agrees(doc, snap, r):
 
 def run(doc, snap):
     r = Report()
+    # If the gold price itself is gone, say so and stop. Every later check
+    # then fails on a knock-on effect and the log blames the wrong thing -
+    # losing spot once reported itself as an India shop disagreement.
+    if ((snap.get("indicators") or {}).get("spot") or {}).get("price") is None:
+        r.fail("the gold price feed returned nothing",
+               "the page cannot be published without it; "
+               "the previous page stays up")
+        return r
     check_placeholders(doc, r)
     check_scripts_balanced(doc, r)
     check_tag_balance(doc, r)

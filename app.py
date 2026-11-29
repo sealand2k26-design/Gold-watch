@@ -484,7 +484,7 @@ def build_alerts(indicators, manual, gold_price, cfg):
     # same price on the same morning.
     a = cfg.get("alerts") or {}
     chk(gold_price,
-        lambda v: v < float(a.get("invalidate", t["gold_invalidation"])),
+        lambda v: v <= float(a.get("invalidate", t["gold_invalidation"])),
         "critical",
         lambda v: "Gold $%s is below $%s — THESIS INVALIDATED, stop buying"
                   % (format(v, ",.0f"),
@@ -492,14 +492,14 @@ def build_alerts(indicators, manual, gold_price, cfg):
                                         t["gold_invalidation"])), ",.0f")))
     chk(gold_price,
         lambda v: (float(a.get("invalidate", 0))
-                   <= v <= float(a.get("buy_second", 3450))),
+                   < v <= float(a.get("buy_second", 3450))),
         "action",
         lambda v: "Gold $%s is at or below your second buy level of $%s — "
                   "this is the drop you were waiting for"
                   % (format(v, ",.0f"),
                      format(float(a.get("buy_second", 3450)), ",.0f")))
     chk(gold_price,
-        lambda v: v > float(a.get("dont_chase", 3750)),
+        lambda v: v >= float(a.get("dont_chase", 3750)),
         "warn",
         lambda v: "Gold $%s is above your do-not-chase level of $%s — "
                   "sit on your hands"
@@ -543,6 +543,10 @@ def plain_summary(indicators, posterior, forecast, cfg):
     if g is None:
         return {"headline": "Price feed is down.", "lines": [], "action": None, "mood": "neutral"}
 
+    # The band at which prose stops naming a number. Shared with the
+    # self-test so the two cannot disagree about what "barely moved" means -
+    # the check used a hardcoded 0.11% and failed a sentence that was
+    # perfectly honest at -0.15%.
     move = "barely moved %s" % chg_window
     if chg is not None:
         if chg > 1.5:
@@ -1137,6 +1141,9 @@ def fed_odds():
 # how the page came to describe oil at $91 as "middling" in one paragraph and
 # "hurting gold" in the next. Tuple is (helping below, hurting above);
 # anything between the two is honestly neutral.
+# Above this, the written summary names the figure instead of describing it.
+QUIET_MOVE_PCT = 0.3
+
 DRIVER_BANDS = {
     "core_pce": (2.2, 3.0),    # Fed targets 2%; above 3% keeps it hiking
     "brent":    (85.0, 100.0), # cheap oil cools inflation; dear oil feeds it

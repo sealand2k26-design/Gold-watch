@@ -41,7 +41,18 @@ app = Flask(__name__, static_folder=os.path.join(APP_DIR, "static"))
 # FRED does the exact opposite: its WAF drops browser UA strings coming from
 # non-browser TLS clients, but serves a plain curl UA instantly. Each host
 # therefore gets its own identity.
-UA_BROWSER = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"}
+UA_BROWSER = {
+    # A COMPLETE browser string matters twice over. A truncated one (no
+    # Chrome version, no Safari token) gets bucketed as an unknown client by
+    # Shopify and Cloudflare, which then serve a STALE cached page - Sona was
+    # handing us yesterday's rate sheet for exactly that reason. But the full
+    # macOS string trips Yahoo's rate limiter (429). The full Windows string
+    # satisfies both, and yahoo() carries its own fallback list in case that
+    # changes again.
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                  "AppleWebKit/537.36 (KHTML, like Gecko) "
+                  "Chrome/122.0.0.0 Safari/537.36",
+}
 UA_PLAIN = {"User-Agent": "curl/8.5.0", "Accept": "*/*"}
 
 DISK_CACHE = os.path.join(APP_DIR, ".cache.json")
@@ -118,7 +129,19 @@ def cached(key, fn, ttl=TTL_MARKET):
 def yahoo(symbol, rng="2y"):
     """Latest price, % change, and the historical high/low over `rng`."""
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-    r = session().get(url, params={"range": rng, "interval": "1d"}, timeout=20)
+    # Yahoo rate-limits by client string and changes its mind about which
+    # ones it likes. Losing it silently costs eight indicators at once, so
+    # walk a short list rather than accept the first 429.
+    r = None
+    for ua in (None,
+               "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
+               "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+               "(KHTML, like Gecko) Version/17.0 Safari/605.1.15"):
+        hdrs = {"User-Agent": ua} if ua else None
+        r = session().get(url, params={"range": rng, "interval": "1d"},
+                          headers=hdrs, timeout=20)
+        if r.status_code == 200:
+            break
     r.raise_for_status()
     res = r.json()["chart"]["result"][0]
     meta = res["meta"]

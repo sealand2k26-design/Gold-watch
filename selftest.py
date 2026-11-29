@@ -633,6 +633,37 @@ def check_spread_claims(doc, snap, r):
         r.warn("no disagreement figures found to check", "")
 
 
+CORE_SOURCES = (
+    "Spot gold", "Gold futures", "Brent crude", "US dollar index", "Silver",
+    "Nasdaq 100", "GLD gold ETF", "Oracle share price", "Nvidia share price",
+    "Sona Gold", "Saudi 24k", "US dollar / Saudi riyal",
+)
+
+
+def check_sources_present(doc, snap, r):
+    """The page must not quietly lose data sources it is supposed to carry.
+
+    Changing one shared setting - a User-Agent - silently killed eight Yahoo
+    feeds at once. Every other check still passed, because each missing row
+    simply was not rendered. Absence is the failure mode that presence tests
+    never catch, so name the sources that must be there.
+    """
+    sec = _section(doc, "Where these numbers come from", 40000)
+    if not sec:
+        r.fail("sources table missing entirely", "")
+        return
+    txt = _text(sec)
+    missing = [n for n in CORE_SOURCES if n.lower() not in txt.lower()]
+    rows = len([x for x in re.findall(r"<tr>", sec)]) - 1
+    if missing:
+        r.fail("the page has lost data sources",
+               "%d missing: %s" % (len(missing), ", ".join(missing[:6])))
+    elif rows < 24:
+        r.fail("sources table unexpectedly short", "%d rows, expected 24+" % rows)
+    else:
+        r.ok("all %d core sources present (%d rows)" % (len(CORE_SOURCES), rows))
+
+
 def check_freshness_honest(doc, snap, r):
     """A row may only say "live" if its own timestamp really is recent.
 
@@ -812,6 +843,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_sources_present(doc, snap, r)
     return r
 
 

@@ -655,6 +655,41 @@ CORE_SOURCES = (
 )
 
 
+def check_page_admits_when_it_is_not_updating(doc, snap, r):
+    """A frozen page must not look identical to a ticking one.
+
+    The owner said twice that he could not see any change. The ticker was
+    in fact running, but two things hid it: the live number was anchored
+    to a coarse feed with an offset frozen at build time, which put it
+    about five dollars under the real market; and when the fetches cannot
+    run at all - a sandboxed preview, an offline phone, a blocked network
+    - the page kept displaying the build-time price with nothing to say
+    it had stopped. Static and live looked exactly the same.
+    """
+    if 'id="liveBadge"' not in doc:
+        r.fail("the page has no live/stale indicator",
+               "a frozen price must announce itself")
+        return
+    for needle, what in (("NOT UPDATING", "the offline wording"),
+                         ("LIVE", "the live wording"),
+                         ("builtAt", "the build timestamp the badge shows")):
+        if needle not in doc:
+            r.fail("the live indicator is incomplete", "missing %s" % what)
+            return
+    # the ticker must re-anchor on the server's own snapshot, not on a
+    # build-time offset that goes stale within minutes
+    if "data.json?t=" not in doc:
+        r.fail("the ticker does not re-anchor to the published snapshot",
+               "it would drift from the real price between builds")
+        return
+    m = re.search(r'"builtAt":\s*"([^"]+)"', doc)
+    if not m:
+        r.fail("the badge has no build time to show", "")
+        return
+    r.ok("the page shows whether it is live, and re-anchors to its own "
+         "snapshot (built %s)" % m.group(1))
+
+
 def check_live_price_is_actually_live(doc, snap, r):
     """While the market trades, the headline price must be a traded price.
 
@@ -1886,6 +1921,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_page_admits_when_it_is_not_updating(doc, snap, r)
     check_live_price_is_actually_live(doc, snap, r)
     check_alert_level_tracks_the_plan(doc, snap, r)
     check_stale_news_cannot_block_the_page(doc, snap, r)

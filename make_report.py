@@ -1366,7 +1366,9 @@ def live_block(snap):
                          "k22": 22.0 / 24.0, "basis": basis,
                          "calSar": cal_sar, "calInr": cal_inr,
                          "calSar22": cal_sar22, "calInr22": cal_inr22, "inrUnitG": 1,
-                         "adjFx": adj_fx, "adjGa": adj_ga})
+                         "adjFx": adj_fx, "adjGa": adj_ga,
+                         "builtAt": datetime.now(timezone.utc).strftime(
+                             "%H:%M UTC")})
 
     return ("""
 <div id="lvBox" style="border:1px solid #e3e3e3;border-left:4px solid #c9a227;border-radius:8px;
@@ -1491,12 +1493,60 @@ def live_block(snap):
   function setSpot(v){
     if (v > 100 && v !== spotNow){ spotNow = v; reanchor = true; }
   }
+  // How old the number on screen is, and whether anything is updating it.
+  // Without this the page looks identical whether it is ticking live or
+  // frozen solid - which is exactly what it looks like inside a sandboxed
+  // preview with no network, and why the owner could not see any change.
+  var lastGood = 0, liveEverWorked = false;
+  function stampLive(ok){
+    if (ok){ lastGood = Date.now(); liveEverWorked = true; }
+    var el = $('lvDot');
+    if (el) el.style.background = ok ? '#2f9e44' : '#d6336c';
+    var age = lastGood ? Math.round((Date.now() - lastGood) / 1000) : null;
+    var badge = $('liveBadge');
+    if (!badge) return;
+    if (!liveEverWorked){
+      badge.textContent = 'NOT UPDATING \u2014 showing the price from ' + C.builtAt;
+      badge.style.background = '#fdecef'; badge.style.color = '#b02a37';
+      badge.style.border = '1px solid #f0b6bf';
+    } else if (age !== null && age < 30){
+      badge.textContent = 'LIVE \u00b7 updated ' + age + 's ago';
+      badge.style.background = '#e9f7ec'; badge.style.color = '#1d6b2b';
+      badge.style.border = '1px solid #b7e2c1';
+    } else {
+      badge.textContent = 'PAUSED \u2014 last update ' + age + 's ago';
+      badge.style.background = '#fff4e5'; badge.style.color = '#9a6b2f';
+      badge.style.border = '1px solid #e8c9a0';
+    }
+  }
+
   function pullSpot(){
-    // anchor, corrected to the build-time median of the server-side feeds
-    fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
+    // Re-anchor against the server's own published price instead of trusting
+    // a build-time offset. gold-api is coarse and drifts: at 07:06 on 30 Nov
+    // it read 3686.05 against a true spot of 3660.32, and the frozen
+    // adjustment of -31.01 put the headline $5 under the real market. The
+    // snapshot is same-origin, so this always works wherever the page itself
+    // loaded from, and the robot refreshes it continuously.
+    fetch('data.json?t=' + Date.now(), {cache:'no-store'})
       .then(function(r){ return r.json(); })
-      .then(function(j){ setSpot(parseFloat(j.price) + C.adjGa); })
-      .catch(function(){});
+      .then(function(j){
+        var sp = j && j.indicators && j.indicators.spot;
+        if (sp && sp.price > 100){
+          C.adjGa = null;            // the server price supersedes the offset
+          setSpot(parseFloat(sp.price));
+          stampLive(true);
+        }
+      })
+      .catch(function(){
+        // Same-origin snapshot unavailable - fall back to the coarse anchor.
+        fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
+          .then(function(r){ return r.json(); })
+          .then(function(j){
+            if (C.adjGa !== null) setSpot(parseFloat(j.price) + C.adjGa);
+            stampLive(true);
+          })
+          .catch(function(){ stampLive(false); });
+      });
   }
 
   function closedText(){
@@ -2815,6 +2865,9 @@ def render(snap, news):
       <div style="font-size:12px;color:#888;text-transform:uppercase;letter-spacing:1.5px">%(herolabel)s</div>
       <div id="heroPrice" style="font-size:42px;font-weight:800;color:#c9a227;line-height:1.1">%(price)s</div>
       <div id="heroChg" style="color:%(chgcol)s;font-weight:700;font-size:14px">%(chg)s</div>
+      <div id="liveBadge" style="display:inline-block;margin-top:7px;padding:3px 9px;
+           border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.6px;
+           background:#f1f1f1;color:#666;border:1px solid #ddd">CHECKING FOR LIVE PRICES&hellip;</div>
     </div>
     <div style="text-align:right;color:#777;font-size:12.5px">
       %(stamp)s<br>

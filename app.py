@@ -1582,6 +1582,72 @@ def _gpt_saudi():
     return out
 
 
+def intraday_spot(spot_price):
+    """Today's actual path, so the page can show movement and not just a price.
+
+    The owner kept saying he could not see the fluctuation other sites
+    show, and he was right: this page printed one number and a percentage.
+    There was no intraday record to draw from - the history file samples
+    every fifteen minutes and stores the coarse feed, not bank spot.
+
+    Kraken publishes five-minute candles for PAXG, which tracks gold
+    one-for-one and trades all night. Shifting that series by the gap
+    between it and the bank price gives today's real high, low and path
+    in the same terms as the headline. Kraken returns the right
+    cross-origin header, so the browser can keep extending it live.
+    """
+    r = session("plain").get(
+        "https://api.kraken.com/0/public/OHLC?pair=PAXGUSD&interval=5",
+        timeout=(5, 10))
+    r.raise_for_status()
+    res = (r.json() or {}).get("result") or {}
+    key = next((k for k in res if k != "last"), None)
+    if not key:
+        raise ValueError("no OHLC series returned")
+    today = datetime.now(timezone.utc).date()
+    rows = []
+    for c in res[key]:
+        when = datetime.fromtimestamp(int(c[0]), timezone.utc)
+        if when.date() != today:
+            continue
+        rows.append((int(c[0]), float(c[1]), float(c[2]), float(c[3]), float(c[4])))
+    if len(rows) < 2:
+        raise ValueError("not enough candles for today")
+
+    # Put the token series into bank-spot terms using the one offset this
+    # build measured. Without it the panel would quote a price $12 away
+    # from the headline directly above it.
+    offset = (spot_price - rows[-1][4]) if spot_price else 0.0
+    if abs(offset) > (spot_price or 1) * 0.02:
+        offset = 0.0
+
+    hi = max(c[2] for c in rows) + offset
+    lo = min(c[3] for c in rows) + offset
+    op = rows[0][1] + offset
+    last = rows[-1][4] + offset
+
+    # one point every fifteen minutes keeps the sparkline small
+    pts = [[c[0], round(c[4] + offset, 2)] for c in rows[::3]]
+    if pts[-1][0] != rows[-1][0]:
+        pts.append([rows[-1][0], round(last, 2)])
+
+    return {
+        "open": round(op, 2),
+        "high": round(hi, 2),
+        "low": round(lo, 2),
+        "last": round(last, 2),
+        "range_usd": round(hi - lo, 2),
+        "range_pct": round((hi - lo) / lo * 100, 2) if lo else 0.0,
+        "change_usd": round(last - op, 2),
+        "change_pct": round((last / op - 1) * 100, 2) if op else 0.0,
+        "points": pts,
+        "n": len(rows),
+        "source": "Kraken PAXG 5-minute candles, shifted to bank spot",
+        "offset": round(offset, 2),
+        "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+
+
 def token_gold():
     """The gold market that never shuts: tokenised gold, median of three venues.
 
@@ -2170,6 +2236,16 @@ def build_snapshot():
         _ss["basis"] = ("live price against the %s close"
                         % _ss.get("their_date", "previous"))
         indicators["spotsess"] = _ss
+
+    # Today's path, in the same terms as the headline. It needs the spot
+    # price, so it runs after the pool rather than inside it - and it is
+    # never allowed to stop a build: a page without the movement panel is
+    # worth publishing, a page that fails to publish is not.
+    try:
+        indicators["intraday"] = intraday_spot(_sp) if _sp else {}
+    except Exception as _exc:                              # noqa: BLE001
+        print("   intraday series unavailable: %s" % _exc)
+        indicators["intraday"] = {}
 
     # FRED throttles bursts — run these one at a time, cached for an hour.
     macro_jobs = [

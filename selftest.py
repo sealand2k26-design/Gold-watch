@@ -1098,6 +1098,78 @@ def check_evidence_not_double_counted(doc, snap, r):
          "(lead %s at %.0f%%)" % (max(mine, key=mine.get), max(mine.values())))
 
 
+def check_the_page_shows_todays_movement(doc, snap, r):
+    """A price with no range beside it hides how much it actually moved.
+
+    The owner put this page next to livepriceofgold and said the
+    fluctuation their table shows was missing here. It was: this page
+    printed one number and a percentage, and never showed that gold had
+    travelled fifty-eight dollars between its low and its high that day.
+
+    The panel has to be internally honest - the marker sits between the
+    low and the high, the range is the difference between them - and its
+    "since midnight" figure has to be the same one the headline quotes,
+    or the page contradicts itself twice on one screen.
+    """
+    d = ((snap.get("indicators") or {}).get("intraday") or {})
+    if not d:
+        r.warn("skipped: no intraday series this run - the movement panel "
+               "is omitted rather than shown empty")
+        return
+    lo, hi, last, op = d.get("low"), d.get("high"), d.get("last"), d.get("open")
+    if not all(isinstance(v, (int, float)) for v in (lo, hi, last, op)):
+        r.fail("the movement panel has incomplete figures", str(d)[:120])
+        return
+    if not (lo <= last <= hi):
+        r.fail("today's price sits outside today's range",
+               "low %.2f, last %.2f, high %.2f" % (lo, last, hi))
+        return
+    if abs((hi - lo) - (d.get("range_usd") or 0)) > 0.02:
+        r.fail("the published range is not high minus low",
+               "%.2f vs %.2f" % (d.get("range_usd") or 0, hi - lo))
+        return
+    want = (last / op - 1) * 100 if op else 0.0
+    if abs(want - (d.get("change_pct") or 0)) > 0.02:
+        r.fail("the movement panel's change does not follow from its own "
+               "open and last", "%.2f vs %.2f" % (d.get("change_pct") or 0, want))
+        return
+    if "TODAY&rsquo;S MOVEMENT" not in doc and "TODAY’S MOVEMENT" not in doc:
+        r.fail("the movement panel was computed but never rendered", "")
+        return
+    # Both printed figures must be the one the engine computed. A first
+    # version compared every "N% since midnight" in the text against
+    # itself, but the panel prints its percentage after those words and
+    # inside brackets, so the pattern only ever matched the headline and
+    # the comparison was vacuous - a mutated panel walked straight
+    # through. Compare each rendered figure against the data instead.
+    wantp = abs(d.get("change_pct") or 0.0)
+    txt = _text(doc)
+    hero = re.findall(r"([+\u2212-]?[0-9.]+)% since midnight", txt)
+    for v in hero:
+        try:
+            got = abs(float(v.replace("\u2212", "-")))
+        except ValueError:
+            continue
+        if abs(got - wantp) > 0.02:
+            r.fail("the headline says %s%% since midnight, the day's own "
+                   "series says %.2f%%" % (v, wantp), "one number, one page")
+            return
+    m = re.search(r'id="mvChgP"[^>]*>([^<]+)<', doc)
+    if m:
+        raw = m.group(1).replace("&minus;", "-").replace("\u2212", "-")
+        raw = raw.replace("%", "").replace("+", "").strip()
+        try:
+            if abs(abs(float(raw)) - wantp) > 0.02:
+                r.fail("the movement panel prints %s%% but its own series "
+                       "says %.2f%%" % (m.group(1), wantp), "")
+                return
+        except ValueError:
+            pass
+    r.ok("today's range is shown: $%s to $%s, a $%s swing"
+         % (format(lo, ",.2f"), format(hi, ",.2f"),
+            format(hi - lo, ",.2f")))
+
+
 def check_previous_close_is_a_trading_day(doc, snap, r):
     """The close we measure against must be a day the market was open.
 
@@ -2115,6 +2187,7 @@ def run(doc, snap):
     check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
+    check_the_page_shows_todays_movement(doc, snap, r)
     check_previous_close_is_a_trading_day(doc, snap, r)
     check_the_call_has_one_low(doc, snap, r)
     check_call_dated_and_fresh(doc, snap, r)

@@ -192,6 +192,117 @@ def pct_ints(posterior):
     return floors
 
 
+def movement_block(snap):
+    """Today's high, low and path - the fluctuation other sites show.
+
+    The owner compared this page with livepriceofgold and said, plainly,
+    that the movement their table shows was missing here. It was. This
+    page printed one price and a percentage; it never showed that gold
+    had travelled fifty-eight dollars between its low and its high
+    today, which is the thing a buyer actually feels.
+
+    The series is Kraken's five-minute PAXG candles shifted into bank
+    spot terms, so the numbers here and the headline above agree. The
+    browser extends it live.
+    """
+    ind = (snap.get("indicators") or {})
+    d = ind.get("intraday") or {}
+    if not d or not d.get("points"):
+        return ""
+    lo, hi = d.get("low"), d.get("high")
+    last, op = d.get("last"), d.get("open")
+    if not (lo and hi and last and hi > lo):
+        return ""
+
+    fx = 3.75
+    for m in ((snap.get("local") or {}).get("markets") or []):
+        if m.get("key") == "ksa":
+            fx = m.get("fx_rate") or 3.75
+    per_g = (d.get("change_usd") or 0.0) / 31.1034768 * fx
+
+    W, H = 660, 64
+    pts = d["points"]
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    x0, x1 = min(xs), max(xs)
+    span = (x1 - x0) or 1
+    rng = (hi - lo) or 1
+
+    def px(t):
+        return 2 + (t - x0) / span * (W - 4)
+
+    def py(v):
+        return 4 + (hi - v) / rng * (H - 8)
+
+    line = " ".join("%.1f,%.1f" % (px(t), py(v)) for t, v in pts)
+    up = (d.get("change_usd") or 0) >= 0
+    col = "#2f9e44" if up else "#d6336c"
+    area = ("%s %.1f,%.1f %.1f,%.1f"
+            % (line, px(xs[-1]), H, px(xs[0]), H))
+
+    pos = max(0.0, min(1.0, (last - lo) / rng)) * 100.0
+
+    return (
+        '<div id="s-todays-movement" style="border:1px solid #e3e3e3;'
+        'border-radius:9px;padding:15px 17px;margin:0 0 26px;background:#fff">'
+        '<div style="display:flex;justify-content:space-between;'
+        'align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:9px">'
+        '<div style="font-size:10.5px;letter-spacing:1.6px;color:#8a8a8a;'
+        'font-weight:700">TODAY&rsquo;S MOVEMENT</div>'
+        '<div style="font-size:12px;color:#777">gold has travelled '
+        '<b style="color:#333">$%s</b> between its low and its high today '
+        '(%s%%)</div></div>'
+        '<svg viewBox="0 0 %d %d" width="100%%" height="%d" '
+        'preserveAspectRatio="none" style="display:block">'
+        '<polygon points="%s" fill="%s" opacity="0.10"></polygon>'
+        '<polyline points="%s" fill="none" stroke="%s" stroke-width="1.8" '
+        'stroke-linejoin="round"></polyline></svg>'
+        '<div style="position:relative;height:7px;border-radius:4px;'
+        'background:linear-gradient(90deg,#f0f0f0,#e6e6e6);margin:9px 0 5px">'
+        '<div id="mvMark" style="position:absolute;top:-4px;left:%.1f%%;'
+        'width:3px;height:15px;border-radius:2px;background:#c9a227;'
+        'transform:translateX(-1.5px)"></div></div>'
+        '<div style="display:flex;justify-content:space-between;'
+        'font-size:12px;color:#666">'
+        '<span>low <b id="mvLow" style="color:#333">$%s</b></span>'
+        '<span style="color:%s;font-weight:700">'
+        '<span id="mvChg">%s$%s</span> since midnight '
+        '(<span id="mvChgP">%s%s%%</span>) &middot; '
+        '<span id="mvChgG">%s%s</span> SAR a gram</span>'
+        '<span>high <b id="mvHigh" style="color:#333">$%s</b></span>'
+        '</div></div>'
+        % (format(d.get("range_usd") or 0, ",.2f"),
+           format(d.get("range_pct") or 0, ".2f"),
+           W, H, H, area, col, line, col, pos,
+           format(lo, ",.2f"), col,
+           "+" if up else "&minus;",
+           format(abs(d.get("change_usd") or 0), ",.2f"),
+           "+" if up else "&minus;",
+           format(abs(d.get("change_pct") or 0), ".2f"),
+           "+" if per_g >= 0 else "&minus;",
+           format(abs(per_g), ",.2f"),
+           format(hi, ",.2f"))
+        + ('<script>(function(){'
+           'var MV={lo:%r,hi:%r,op:%r,fx:%r};'
+           'function f(n,d){n=n+(n<0?-1e-9:1e-9);'
+           'return n.toLocaleString("en-US",{minimumFractionDigits:d,'
+           'maximumFractionDigits:d});}'
+           'function g(i){return document.getElementById(i);}'
+           'window.lvHooks=window.lvHooks||[];'
+           'window.lvHooks.push(function(p,m){'
+           'if(!(p>100)||m&&m.closed)return;'
+           'if(p<MV.lo){MV.lo=p;if(g("mvLow"))g("mvLow").textContent="$"+f(p,2);}'
+           'if(p>MV.hi){MV.hi=p;if(g("mvHigh"))g("mvHigh").textContent="$"+f(p,2);}'
+           'var r=(MV.hi-MV.lo)||1,pos=Math.max(0,Math.min(1,(p-MV.lo)/r))*100;'
+           'if(g("mvMark"))g("mvMark").style.left=pos+"%%";'
+           'var d=p-MV.op,up=d>=0,sg=up?"+":"\\u2212";'
+           'if(g("mvChg"))g("mvChg").textContent=sg+"$"+f(Math.abs(d),2);'
+           'if(g("mvChgP"))g("mvChgP").textContent=sg+f(Math.abs(d/MV.op*100),2)+"%%";'
+           'if(g("mvChgG"))g("mvChgG").textContent=sg+f(Math.abs(d/31.1034768*MV.fx),2);'
+           '});})();</script>'
+           % (lo, hi, op, fx)))
+
+
 def call_card(posterior, scen_defs, spot, dated_path=None):
     """A short version of the call, high on the page.
 
@@ -2734,7 +2845,16 @@ def render(snap, news):
     # the change and the timestamp must describe the headline number, not a
     # futures contract that stopped trading on Friday evening
     schg = ind.get("spotchg") or {}
-    if schg.get("change_pct") is not None:
+    # The movement panel further down measures the same midnight-to-now
+    # move from today's own candle series. Two feeds measuring one
+    # quantity drift apart by a few hundredths between fetches, and the
+    # page would then print -1.03% at the top and -1.07% below it. Prefer
+    # the series the panel draws, so there is one answer.
+    _intra = ind.get("intraday") or {}
+    if _intra.get("change_pct") is not None and _intra.get("points"):
+        chg_txt = "%+.2f%% since midnight" % _intra["change_pct"]
+        chg_val = _intra["change_pct"]
+    elif schg.get("change_pct") is not None:
         chg_txt = "%+.2f%% since midnight" % schg["change_pct"]
         chg_val = schg["change_pct"]
     elif (ind.get("spotsess") or {}).get("session_pct") is not None:
@@ -3009,6 +3129,8 @@ def render(snap, news):
 
   %(live)s
 
+  %(movement)s
+
   %(countdown)s
 
   <!--NAV-->
@@ -3078,6 +3200,7 @@ def render(snap, news):
         "alabel": e(act.get("label", "")),
         "atext": e(act.get("text", "")),
         "live": live_block(snap),
+        "movement": movement_block(snap),
         "countdown": countdown_block(snap, news),
         "fedexpect": fed_expect_block(snap),
         "plan": plan_block(

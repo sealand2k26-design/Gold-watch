@@ -1156,6 +1156,55 @@ def check_fed_odds_are_independently_sourced(doc, snap, r):
          % (val, mtg, n, fo.get("spread") or 0))
 
 
+def check_live_cells_repaint_to_what_was_served(doc, snap, r):
+    """Every price cell the ticker rewrites must repaint to the same number
+    the build printed into it.
+
+    These cells carry data-fx / data-g / data-pur / data-cal / data-prem and
+    the browser recomputes them from the published spot every five seconds.
+    If the calibration factor was worked out against a different spot than
+    the one printed on the page, the cell silently changes the instant the
+    ticker runs - the page disagreeing with itself in front of the owner.
+    Recompute here exactly as the browser does and insist they agree."""
+    spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
+    if not spot:
+        r.warn("live price cells: skipped: no published spot to recompute from")
+        return
+    cells = re.findall(
+        r'data-lv="1"([^>]*)>(?:<b>)?([0-9][0-9,]*\.?[0-9]*)', doc)
+    if not cells:
+        r.warn("live price cells: skipped: no [data-lv] cells on the page")
+        return
+    def _a(blob, name, dflt=None):
+        m = re.search(r'data-%s="([^"]*)"' % name, blob)
+        return m.group(1) if m else dflt
+    bad, n = [], 0
+    for blob, shown in cells:
+        try:
+            fx = float(_a(blob, "fx", "1"))
+            g = float(_a(blob, "g", "1"))
+            pur = float(_a(blob, "pur", "1"))
+            dp = int(float(_a(blob, "dp", "2")))
+            cal = float(_a(blob, "cal", "1"))
+            prem = float(_a(blob, "prem", "0"))
+        except (TypeError, ValueError):
+            continue
+        n += 1
+        v = spot / 31.1034768 * g * pur * fx * (1.0 + prem / 100.0) * cal
+        v += 1e-9 if v >= 0 else -1e-9
+        want = format(v, ",.%df" % dp)
+        if want != shown:
+            bad.append("%s repaints to %s" % (shown, want))
+    if not n:
+        r.warn("live price cells: skipped: no cell carried readable attributes")
+        return
+    if bad:
+        r.fail("a live price cell repaints to a different number than was "
+               "printed - " + "; ".join(bad[:4]))
+    else:
+        r.ok("all %d live price cells repaint to exactly what was served" % n)
+
+
 def check_the_page_shows_todays_movement(doc, snap, r):
     """A price with no range beside it hides how much it actually moved.
 
@@ -2246,6 +2295,7 @@ def run(doc, snap):
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
     check_fed_odds_are_independently_sourced(doc, snap, r)
+    check_live_cells_repaint_to_what_was_served(doc, snap, r)
     check_the_page_shows_todays_movement(doc, snap, r)
     check_previous_close_is_a_trading_day(doc, snap, r)
     check_the_call_has_one_low(doc, snap, r)

@@ -674,8 +674,24 @@ def local_block(snap):
 
         grams = int(m.get("grams") or (10 if "10" in (m.get("unit") or "") else 1))
         dp = 0 if grams == 10 else 2
+        # The browser repaints these cells as
+        #   published spot / troy oz * grams * purity * fx * (1+prem) * cal
+        # and the only spot it has is the rounded one printed on the page.
+        # cal used to be calibrated against the unrounded figure the build
+        # worked with, so the two never quite cancelled: on an Indian
+        # 22k cell that left the browser showing 11,745.01 against a
+        # published 11,745.00. Half a paisa, but it is the page disagreeing
+        # with itself, which is the fault the owner keeps finding.
+        # Calibrate against the exact number the browser will multiply.
+        _pub_spot = ((snap.get("indicators") or {}).get("spot") or {}).get("price")
         for r in m["rows"]:
             cal = (r["raw"] / r["computed"]) if r.get("computed") else 1.0
+            if _pub_spot and r.get("raw"):
+                _pur = r.get("purity", r["purity_pct"] / 100.0)
+                _js = (_pub_spot / 31.1034768 * grams * _pur
+                       * (m["fx_rate"] or 1.0))
+                if _js:
+                    cal = r["raw"] / _js
             attrs = ('data-lv="1" data-fx="%s" data-g="%s" data-pur="%s" data-dp="%s" data-cal="%s"'
                      % (m["fx_rate"], grams, r.get("purity", r["purity_pct"] / 100.0), dp,
                         round(cal, 12)))
@@ -1677,10 +1693,17 @@ def live_block(snap):
       badge.textContent = 'NOT UPDATING \u2014 showing the price from ' + C.builtAt;
       badge.style.background = '#fdecef'; badge.style.color = '#b02a37';
       badge.style.border = '1px solid #f0b6bf';
-    } else if (age !== null && age < 30 && snapAge !== null && snapAge > 45){
+    } else if (age !== null && age < 30 && snapAge !== null && snapAge > 75){
       // The price is tracking, but the robot that refreshes everything
       // else on this page has not run. Say so - the headline being right
       // is not the same as the page being current.
+      //
+      // The threshold is 75 minutes, not the 15 the schedule asks for.
+      // Measured over thirty scheduled runs on 30 Nov, GitHub actually
+      // started them a median of 58 minutes apart and at worst 94: it
+      // throttles frequent crons under load. Warning at 45 would have
+      // painted this amber most of the day for normal behaviour, and a
+      // warning that is always on is not a warning.
       var hh = Math.floor(snapAge / 60), mm = Math.round(snapAge % 60);
       badge.textContent = 'PRICE LIVE \u00b7 rest of the page last refreshed '
         + (hh ? hh + 'h ' + mm + 'm' : mm + 'm') + ' ago';

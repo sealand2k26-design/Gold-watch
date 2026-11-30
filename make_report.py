@@ -1335,14 +1335,17 @@ def live_block(snap):
                      "&#9650;" if _dd >= 0 else "&#9660;",
                      format(abs(_dd), ",.2f"), format(base, ",.2f")))
 
-    basis = 0.0
-    try:
-        _t = list(_get("https://api.kraken.com/0/public/Ticker?pair=PAXGUSD")["result"].values())[0]
-        _paxg = (float(_t["b"][0]) + float(_t["a"][0])) / 2.0
-        if 100 < _paxg < 20000:
-            basis = round(base - _paxg, 2)
-    except Exception:
-        basis = 0.0
+    # The spot-to-token basis, taken from the one pair this build already
+    # measured at the same instant. It used to re-fetch Kraken PAXG here, a
+    # second call to a moving market several seconds after the snapshot was
+    # taken, and against one venue instead of the median of three. The two
+    # numbers then disagreed by ten to forty cents at random, which is both
+    # the page disagreeing with itself and - once the browser started using
+    # this basis to price the headline - a real error in the number on
+    # screen. One price per build: reuse it, do not re-ask.
+    _sp_i = (snap.get("indicators") or {}).get("spot") or {}
+    _tc = _sp_i.get("token_check")
+    basis = round(base - float(_tc), 2) if (_tc and float(_tc) > 100) else 0.0
 
     # The browser cannot reach Swissquote (no CORS), so it anchors on the feed it
     # can reach and applies the standing offset to that feed's own median error.
@@ -1488,7 +1491,13 @@ def live_block(snap):
   // The 24/7 token feed gives movement; the spot feed gives the correct level.
   // We hold the gap between them and re-anchor only when spot genuinely changes,
   // so the number both MOVES and matches what you see when you search.
-  var basis = C.basis, spotNow = null, reanchor = false;
+  var basis = C.basis, spotNow = null, reanchor = false, lastMid = null;
+  // The bank price and the token median taken at the same instant by the
+  // same build. Their difference is the real spot-to-token basis, and it
+  // is the only thing the browser needs: live token price plus basis is a
+  // live bank price. Re-measuring the basis against a stale spot - which
+  // is what the old re-anchor did - is what put the headline $5 out.
+  var anchorSpot = null, anchorTok = null;
 
   function setSpot(v){
     if (v > 100 && v !== spotNow){ spotNow = v; reanchor = true; }
@@ -1550,50 +1559,52 @@ def live_block(snap):
     // once per build. Live price = published spot + (gold-api now -
     // gold-api when that spot was published). The coarse feed supplies the
     // movement, the bank feed supplies the level.
-    var snap = fetch('data.json?t=' + Date.now(), {cache:'no-store'})
-                 .then(function(r){ return r.json(); });
-    var live = fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
-                 .then(function(r){ return r.json(); })
-                 .catch(function(){ return null; });
+    fetch('data.json?t=' + Date.now(), {cache:'no-store'})
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        var sp = j && j.indicators && j.indicators.spot;
+        if (!sp || !(sp.price > 100)) throw new Error('no spot in snapshot');
+        C.adjGa = null;              // the published price supersedes it
 
-    snap.then(function(j){
-      var sp = j && j.indicators && j.indicators.spot;
-      if (!sp || !(sp.price > 100)) throw new Error('no spot in snapshot');
-      C.adjGa = null;                  // the published price supersedes it
-      var ref = null, src = sp.sources || [];
-      for (var i = 0; i < src.length; i++){
-        if (/gold-api/i.test(src[i].name || '') && src[i].price > 100){
-          ref = parseFloat(src[i].price);
+        // The published price is correct but up to fifteen minutes old, so
+        // the movement since it was taken has to come from somewhere the
+        // browser is allowed to read. gold-api is the obvious candidate and
+        // the wrong one: measured against the bank feed on 30 Nov it wandered
+        // $7.38 in sixty seconds, and feeding that into the anchor put the
+        // headline $5 under the market. The gold-backed tokens this page
+        // already polls every five seconds drifted $0.81 over the same
+        // minute - nine times steadier - and the snapshot records the token
+        // median taken at the same instant as the bank price, so the two
+        // line up exactly.
+        var tc = parseFloat(sp.token_check);
+        if (tc > 100){
+          anchorSpot = parseFloat(sp.price);
+          anchorTok  = tc;
+        } else {
+          setSpot(parseFloat(sp.price));   // no token reference this build
         }
-      }
-      return live.then(function(g){
-        var base = parseFloat(sp.price), shown = base;
-        var now = g && parseFloat(g.price);
-        if (ref && now > 100){
-          var d = now - ref;
-          // A sane tick, not a feed glitch: cap the correction at 1.5%.
-          if (Math.abs(d) / base < 0.015) shown = base + d;
-        }
-        setSpot(shown);
+
         var mins = null;
         if (sp.asof){
           var t = Date.parse(sp.asof);
           if (!isNaN(t)) mins = (Date.now() - t) / 60000;
         }
         stampLive(true, mins);
+      })
+      .catch(function(){
+        // Same-origin snapshot unreachable - last resort is the coarse feed
+        // plus whatever offset the build recorded. Noisy, but better than a
+        // price that has stopped.
+        fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
+          .then(function(r){ return r.json(); })
+          .then(function(g){
+            if (C.adjGa !== null && parseFloat(g.price) > 100){
+              setSpot(parseFloat(g.price) + C.adjGa);
+              stampLive(true);
+            } else { stampLive(false); }
+          })
+          .catch(function(){ stampLive(false); });
       });
-    }).catch(function(){
-      // Same-origin snapshot unreachable - last resort is the coarse feed
-      // plus whatever offset the build recorded.
-      live.then(function(g){
-        if (g && C.adjGa !== null && parseFloat(g.price) > 100){
-          setSpot(parseFloat(g.price) + C.adjGa);
-          stampLive(true);
-        } else {
-          stampLive(false);
-        }
-      }).catch(function(){ stampLive(false); });
-    });
   }
 
 function closedText(){
@@ -1624,10 +1635,15 @@ function closedText(){
       var ok = vals.filter(function(x){ return x !== null; }).sort(function(a,b){ return a - b; });
       if (!ok.length){ fail(); return; }
       var n = ok.length, mid = n % 2 ? ok[(n - 1) / 2] : (ok[n / 2 - 1] + ok[n / 2]) / 2;
+      lastMid = mid;
       $('lvDot').style.background = '#2f9e44';
       if ($('lvVen')) $('lvVen').textContent = n + ' of 3 venues agreeing';
       if (C.open){
-        if (reanchor && spotNow){ basis = spotNow - mid; reanchor = false; }
+        if (anchorSpot && anchorTok && Math.abs(anchorSpot - anchorTok) / anchorSpot < 0.02){
+          basis = anchorSpot - anchorTok;
+        } else if (reanchor && spotNow){
+          basis = spotNow - mid; reanchor = false;
+        }
         paint(mid + basis);
       } else {
         paintToken(mid);
@@ -1667,7 +1683,7 @@ function closedText(){
   pullSpot();
   pull();
   setInterval(pull, 5000);
-  if (C.open) setInterval(pullSpot, 60000);
+  if (C.open){ pullSpot(); setInterval(pullSpot, 60000); }
 
   if (!C.open){
     // The bank market is shut, but tokenised gold trades around the clock and

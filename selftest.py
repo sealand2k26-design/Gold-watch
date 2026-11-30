@@ -718,17 +718,49 @@ def check_page_admits_when_it_is_not_updating(doc, snap, r):
         return
     # and it must add the movement since that snapshot, or it sits up to
     # fifteen minutes behind the market by the end of each build interval.
-    # Measured 30 Nov: snapshot alone was $4.62 off, snapshot plus
-    # movement was $0.57 off.
-    if "/gold-api/i.test" not in doc or "0.015" not in doc:
-        r.fail("the ticker does not track movement since the snapshot",
+    #
+    # The movement has to come from the gold-backed tokens, not from the
+    # coarse dollar feed. Measured against the bank feed on 30 Nov over
+    # one minute: gold-api wandered $7.38, the token median $0.81. Using
+    # gold-api put the published headline $5.61 under the market, which
+    # is the fault the owner reported twice.
+    # Test the assignment, not the mention. A first version of this check
+    # looked for the text "anchorSpot - anchorTok" anywhere in the page;
+    # gutting the assignment to "basis = C.basis" left that text sitting
+    # in the guard above it, and the sabotage walked straight through.
+    if not re.search(r"basis\s*=\s*anchorSpot\s*-\s*anchorTok\s*;", doc):
+        r.fail("the ticker does not re-measure its basis from the snapshot",
                "the headline would lag by up to a full build interval")
         return
+    if "token_check" not in doc:
+        r.fail("the page carries no token reference", "")
+        return
+    # And test the number. The basis shipped in the page must be the gap
+    # between the two prices this build actually measured at the same
+    # instant - not a figure carried over from anywhere else.
+    sp0 = ((snap.get("indicators") or {}).get("spot") or {})
+    mb = re.search(r'"basis":\s*(-?[0-9.]+)', doc)
+    if mb and sp0.get("token_check"):
+        want = sp0["price"] - sp0["token_check"]
+        got = float(mb.group(1))
+        if abs(got - want) > 0.05:
+            r.fail("the page ships a basis of %.2f but this build measured "
+                   "%.2f" % (got, want),
+                   "a basis from a different moment misprices the headline")
+            return
     sp = ((snap.get("indicators") or {}).get("spot") or {})
-    names = [q.get("name", "") for q in (sp.get("sources") or [])]
-    if not any("gold-api" in n for n in names):
-        r.warn("skipped: the snapshot carries no continuous reference feed "
-               "this run, so the page will show the published price alone")
+    tc = sp.get("token_check")
+    if not tc or not (tc > 100):
+        r.warn("skipped: the snapshot carries no token reference this run, "
+               "so the page will show the published price alone")
+        return
+    # the token reference must be in the same market as the price it
+    # corrects, or the correction is noise
+    if abs(tc / sp["price"] - 1) > 0.02:
+        r.fail("the token reference is %.2f against a published %.2f"
+               % (tc, sp["price"]),
+               "a correction built on that gap would move the headline "
+               "the wrong way")
         return
     # a live headline on a page whose other figures have gone stale is
     # still a stale page - the badge has to separate the two

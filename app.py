@@ -1141,60 +1141,138 @@ def refresh_spot_daily(days=150):
     return {"days": good, "fetched": len(todo)}
 
 
+def _kalshi_fed():
+    """The next FOMC decision, priced on Kalshi's own order book."""
+    r = session("plain").get(
+        "https://api.elections.kalshi.com/trade-api/v2/markets"
+        "?series_ticker=KXFEDDECISION&status=open&limit=200",
+        timeout=(6, 14))
+    r.raise_for_status()
+    now = datetime.now(timezone.utc)
+    events = {}
+    for m in (r.json() or {}).get("markets") or []:
+        ct = m.get("close_time") or ""
+        try:
+            when = datetime.fromisoformat(ct.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if when <= now:
+            continue
+        events.setdefault((when, m.get("event_ticker")), []).append(m)
+    if not events:
+        raise ValueError("Kalshi: no open FOMC market")
+    (when, _ev), mkts = sorted(events.items())[0]
+
+    total = hike = 0.0
+    for m in mkts:
+        bid, ask = m.get("yes_bid_dollars"), m.get("yes_ask_dollars")
+        last = m.get("last_price_dollars")
+        if bid is not None and ask is not None:
+            mid = (float(bid) + float(ask)) / 2.0
+        elif last is not None:
+            mid = float(last)
+        else:
+            continue
+        total += mid
+        if (m.get("ticker") or "").rsplit("-", 1)[-1].startswith("H") and \
+                not (m.get("ticker") or "").endswith("H0"):
+            hike += mid
+    if total <= 0:
+        raise ValueError("Kalshi: no priced outcomes")
+    # Bid-ask midpoints across five outcomes do not sum to exactly one.
+    # Normalise, or the quoted probability inherits the spread.
+    return {"pct": round(hike / total * 100, 1),
+            "meeting": when.date().isoformat(), "venue": "Kalshi"}
+
+
+def _polymarket_fed():
+    """The same question priced on Polymarket."""
+    r = session("plain").get(
+        # The API caps a page at a hundred rows whatever limit is asked
+        # for, so the ordering decides what is visible. Sorted by volume
+        # the FOMC markets are on the first page; sorted by end date they
+        # are not on it at all, and the reader silently loses the figure.
+        "https://gamma-api.polymarket.com/markets"
+        "?closed=false&limit=100&order=volumeNum&ascending=false",
+        timeout=(6, 14))
+    r.raise_for_status()
+    today = datetime.now(timezone.utc).date()
+    groups = {}
+    for m in r.json() or []:
+        q = (m.get("question") or "").lower()
+        if "fed" not in q or "interest rate" not in q or "meeting" not in q:
+            continue
+        end = (m.get("endDate") or "")[:10]
+        try:
+            day = datetime.fromisoformat(end).date()
+        except ValueError:
+            continue
+        if day < today:
+            continue
+        try:
+            outs = json.loads(m.get("outcomes") or "[]")
+            prices = [float(x) for x in json.loads(m.get("outcomePrices") or "[]")]
+        except (ValueError, TypeError):
+            continue
+        yes = None
+        for name, price in zip(outs, prices):
+            if str(name).strip().lower() == "yes":
+                yes = price
+        if yes is None:
+            continue
+        groups.setdefault(day, []).append((q, yes))
+    if not groups:
+        raise ValueError("Polymarket: no open FOMC market")
+    day = sorted(groups)[0]
+    rows = groups[day]
+    total = sum(y for _q, y in rows)
+    hike = sum(y for q, y in rows if "increase" in q or "hike" in q)
+    if total <= 0:
+        raise ValueError("Polymarket: no priced outcomes")
+    return {"pct": round(hike / total * 100, 1),
+            "meeting": day.isoformat(), "venue": "Polymarket"}
+
+
 def fed_odds():
     """What the market really prices for the next Fed meeting, live.
 
-    This was the last genuinely market-moving number on the page that was
-    typed in by hand. CME sells its FedWatch feed, but a free publisher
-    carries the same question priced on three venues at once - Kalshi,
-    Polymarket and an inversion of CME fed funds futures - so the page can
-    take a median instead of trusting any single book, exactly as it does
-    with the gold price itself.
+    This used to read a single free publisher that aggregated three
+    venues. Calling one aggregator "three venues" was wishful: when it
+    started returning 403 the page lost the figure completely and sat
+    for days showing "could not reach 1 source". One dependency dressed
+    up as three is still one dependency.
+
+    It now reads the order books directly - Kalshi and Polymarket price
+    the same FOMC decision independently - and takes the median, the way
+    the gold price is handled. Either venue alone carries the number;
+    both have to fail before the page goes quiet.
     """
-    url = ("https://predictionmarketspicks.com/api/public/fed-divergence"
-           "?format=csv")
-    r = session("plain").get(url, timeout=(6, 14))
-    r.raise_for_status()
-    lines = [x for x in r.text.strip().splitlines() if x.strip()]
-    if len(lines) < 3:
-        raise ValueError("Fed odds: feed returned no rows")
-    head = [h.strip() for h in lines[0].split(",")]
-    idx = {k: head.index(k) for k in
-           ("day", "meeting_date", "outcome", "venue", "probability")
-           if k in head}
-    if len(idx) < 5:
-        raise ValueError("Fed odds: unexpected columns")
-    rows = []
-    for ln in lines[1:]:
-        p = ln.split(",")
-        if len(p) <= max(idx.values()):
-            continue
+    venues, errs = [], []
+    for fn in (_kalshi_fed, _polymarket_fed):
         try:
-            rows.append((p[idx["day"]], p[idx["meeting_date"]],
-                         p[idx["outcome"]], p[idx["venue"]],
-                         float(p[idx["probability"]])))
-        except ValueError:
-            continue
-    if not rows:
-        raise ValueError("Fed odds: no parsable rows")
-    meeting = max(r[1] for r in rows)
-    day = max(r[0] for r in rows if r[1] == meeting)
-    per = {}
-    for d, mtg, outcome, venue, prob in rows:
-        if d != day or mtg != meeting:
-            continue
-        if outcome.startswith("HIKE"):
-            per[venue] = per.get(venue, 0.0) + prob
-    per = {k: round(v * 100, 1) for k, v in per.items() if 0.0 <= v <= 1.0001}
-    if not per:
-        raise ValueError("Fed odds: no hike probabilities found")
-    vals = sorted(per.values())
+            v = fn()
+            if 0.0 <= v["pct"] <= 100.0:
+                venues.append(v)
+        except Exception as exc:                           # noqa: BLE001
+            errs.append("%s: %s" % (fn.__name__, exc))
+            print("   fed odds %s failed: %s" % (fn.__name__, exc))
+    if not venues:
+        raise ValueError("Fed odds: every venue failed (%s)" % "; ".join(errs))
+
+    # They must be pricing the same meeting, or a median is meaningless.
+    meeting = min(v["meeting"] for v in venues)
+    venues = [v for v in venues if v["meeting"] == meeting]
+
+    vals = sorted(v["pct"] for v in venues)
     n = len(vals)
     med = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2.0
+    per = {v["venue"]: v["pct"] for v in venues}
+    spread = (max(vals) - min(vals)) if n > 1 else 0.0
     return {"value": round(med, 1), "each": per, "n_ok": n,
-            "meeting": meeting, "their_date": day, "unit": "%",
-            "source": "Kalshi, Polymarket and CME fed funds futures "
-                      "(median of %d), via predictionmarketspicks.com" % n,
+            "meeting": meeting, "their_date": meeting, "unit": "%",
+            "spread": round(spread, 1),
+            "source": ("%s (median of %d)" % (" and ".join(sorted(per)), n)
+                       if n > 1 else "%s only" % list(per)[0]),
             "asof": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
 
 

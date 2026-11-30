@@ -763,7 +763,7 @@ SOURCE_OF = {
     "gold":     ("Gold futures (COMEX GC=F)",  "Yahoo Finance", "market"),
     "spotchg":  ("Gold move since midnight",   "Kraken, 24-hour market", "market24"),
     "spotsess": ("Gold move, last full session", "currency-api dated XAU/USD", "market"),
-    "fedodds":  ("Dec FOMC hike odds", "prediction markets + fed funds futures", "published_rate"),
+    "fedodds":  ("Next FOMC hike odds", "Kalshi and Polymarket order books", "published_rate"),
     "brent":    ("Brent crude oil",            "Yahoo Finance", "market"),
     "dxy":      ("US dollar index",            "Yahoo Finance", "market"),
     "silver":   ("Silver",                     "Yahoo Finance", "market"),
@@ -814,8 +814,8 @@ def _fill_live(txt, snap):
 # cell is escaped like everything else, so the link is added here rather than
 # by smuggling raw HTML through the data.
 SOURCE_LINKS = {
-    "predictionmarketspicks.com":
-        "https://predictionmarketspicks.com/tools/fed-rate-tracker",
+    "Kalshi": "https://kalshi.com/markets/kxfeddecision",
+    "Polymarket": "https://polymarket.com/",
     "Sona Gold & Diamonds": "https://sonagoldanddiamonds.com/",
 }
 

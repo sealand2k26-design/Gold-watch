@@ -1098,6 +1098,64 @@ def check_evidence_not_double_counted(doc, snap, r):
          "(lead %s at %.0f%%)" % (max(mine, key=mine.get), max(mine.values())))
 
 
+def check_fed_odds_are_independently_sourced(doc, snap, r):
+    """The Fed figure must not rest on one pipe again.
+
+    It used to come from a single free publisher that itself aggregated
+    three venues, and the code described it as three venues. When that
+    publisher began returning 403 the page lost the number entirely and
+    carried a "could not reach 1 source" banner for days. One dependency
+    described as three is still one dependency.
+
+    Kalshi and Polymarket are read directly now. One venue may be down
+    without hiding the figure, but the page must then say so rather than
+    imply a consensus, and the two must be pricing the same meeting.
+    """
+    import datetime as _dt
+    fo = ((snap.get("indicators") or {}).get("fedodds") or {})
+    if not fo:
+        r.warn("skipped: no Fed odds this run - the page quotes no "
+               "percentage, which is correct when every venue is down")
+        return
+    each = fo.get("each") or {}
+    if not each:
+        r.fail("a Fed probability is published with no venue behind it",
+               str(fo)[:120])
+        return
+    val = fo.get("value")
+    if val is None or not (0.0 <= val <= 100.0):
+        r.fail("the Fed probability is not a probability", str(val))
+        return
+    # the published figure must be the median of the venues quoted
+    vals = sorted(each.values())
+    n = len(vals)
+    med = vals[n // 2] if n % 2 else (vals[n // 2 - 1] + vals[n // 2]) / 2.0
+    if abs(med - val) > 0.05:
+        r.fail("the Fed figure is not the median of its venues",
+               "published %.1f, venues %s" % (val, each))
+        return
+    # and it must be about a meeting that has not happened yet
+    mtg = fo.get("meeting")
+    try:
+        if _dt.date.fromisoformat(mtg) < _dt.date.today():
+            r.fail("the Fed odds are for a meeting that already happened",
+                   str(mtg))
+            return
+    except Exception:
+        r.fail("the Fed odds carry no usable meeting date", str(mtg))
+        return
+    if n == 1:
+        r.warn("skipped: only %s answered, so the page quotes one book "
+               "rather than a consensus" % list(each)[0])
+        return
+    if (fo.get("spread") or 0) > 15:
+        r.fail("the venues disagree by %.1f points" % fo["spread"],
+               "a median of two books that far apart is not a consensus")
+        return
+    r.ok("Fed odds %.1f%% for %s, %d venues read directly, %.1f apart"
+         % (val, mtg, n, fo.get("spread") or 0))
+
+
 def check_the_page_shows_todays_movement(doc, snap, r):
     """A price with no range beside it hides how much it actually moved.
 
@@ -1636,7 +1694,7 @@ def check_fed_odds_consistent(doc, snap, r):
             return
         r.warn("skipped: no live Fed-odds feed today",
                "the page quotes no percentage, which is the correct "
-               "behaviour when all three venues are unreachable")
+               "behaviour when both books are unreachable")
         return
     said = set()
     for m in re.finditer(r"Hike is (?:about )?(\d+(?:\.\d)?)% priced", txt):
@@ -2187,6 +2245,7 @@ def run(doc, snap):
     check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
+    check_fed_odds_are_independently_sourced(doc, snap, r)
     check_the_page_shows_todays_movement(doc, snap, r)
     check_previous_close_is_a_trading_day(doc, snap, r)
     check_the_call_has_one_low(doc, snap, r)

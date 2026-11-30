@@ -167,7 +167,32 @@ def _wires_block(rows):
             '%s</ul>' % rows)
 
 
-def call_card(posterior, scen_defs, spot):
+def pct_ints(posterior):
+    """Whole-number percentages that add up to 100.
+
+    Rounding each weight on its own put 48 + 34 + 14 + 5 on the first
+    screen, which adds to 101. Four probabilities for one future have to
+    sum to one; a reader who adds them up and gets 101 is right to stop
+    trusting the rest of the page. Largest-remainder: round everything
+    down, then hand the leftover points to whoever was closest to the
+    next whole number.
+    """
+    if not posterior:
+        return {}
+    floors = {k: int(v) for k, v in posterior.items()}
+    short = 100 - sum(floors.values())
+    if short > 0:
+        order = sorted(posterior, key=lambda k: (-(posterior[k] - floors[k]), k))
+        for k in order[:short]:
+            floors[k] += 1
+    elif short < 0:
+        order = sorted(posterior, key=lambda k: (posterior[k] - floors[k], k))
+        for k in order[:-short]:
+            floors[k] -= 1
+    return floors
+
+
+def call_card(posterior, scen_defs, spot, dated_path=None):
     """A short version of the call, high on the page.
 
     The full write-up sits a third of the way down and the user said,
@@ -183,15 +208,36 @@ def call_card(posterior, scen_defs, spot):
     lead = max(posterior, key=posterior.get)
     d = (scen_defs or {}).get(lead) or {}
     end = [m for _p, _l, _h, m, _w in _o.PATH][-1]
-    low = min(_o.PATH, key=lambda x: x[3])
+    # The low has to come from the dated path, which is the forecast the
+    # page is actually scored against and the one the chart draws. Taking
+    # the lowest midpoint of the quarterly bands instead put "$3,450 in
+    # Q1 2027" on the first screen while the dated path a few sections
+    # below marked $3,280 in February as "The low". Same page, same
+    # forecast, two different answers to the one question a reader cares
+    # about: how far does it fall.
+    low_val, low_when = None, None
+    for _p in (dated_path or []):
+        g = _p.get("gold")
+        if g and (low_val is None or g < low_val):
+            low_val, low_when = g, _p.get("date")
+    if low_val is None:
+        _lo = min(_o.PATH, key=lambda x: x[3])
+        low_val, low_when = _lo[3], _lo[0]
+    else:
+        try:
+            import datetime as _dt
+            low_when = _dt.date.fromisoformat(low_when).strftime("%B %Y")
+        except Exception:
+            pass
     pct = ((end - spot) / spot * 100.0) if spot else 0.0
+    _shown = pct_ints(posterior)
     rows = ""
     for k in sorted(posterior, key=lambda x: -posterior[x]):
         dd = (scen_defs or {}).get(k) or {}
         rows += ('<span style="display:inline-block;margin:0 14px 4px 0;'
                  'white-space:nowrap"><b style="color:%s">%.0f%%</b> '
                  '<span style="color:#444">%s</span></span>'
-                 % (dd.get("colour", "#777"), posterior[k],
+                 % (dd.get("colour", "#777"), _shown.get(k, posterior[k]),
                     e(dd.get("name", k))))
     return (
         '<div style="border:2px solid #4a4a4a;border-radius:10px;'
@@ -208,7 +254,7 @@ def call_card(posterior, scen_defs, spot):
         '<a href="#s-what-i-think-happens-next" style="color:#1a56b8">'
         'Read the full call, the bank forecasts and what would prove it '
         'wrong &rarr;</a></div></div>'
-        % (e(_o.CALL_DATE), format(low[3], ",.0f"), e(low[0]),
+        % (e(_o.CALL_DATE), format(low_val, ",.0f"), e(low_when),
            format(end, ",.0f"), pct, rows, e(d.get("name", lead))))
 
 
@@ -258,6 +304,7 @@ def outlook_block(spot, posterior, priors, scen_defs):
                format(mid, ",.0f"), arrow, e(why)))
 
     scen = ""
+    _shown = pct_ints(posterior)
     for k in sorted(posterior, key=lambda x: -posterior[x]):
         d = (scen_defs or {}).get(k) or {}
         colour = d.get("colour", "#777")
@@ -284,7 +331,7 @@ def outlook_block(spot, posterior, priors, scen_defs):
             '<div style="font-size:13px;color:#555;line-height:1.55">%s</div>'
             '</div>'
             % (colour, colour,
-               format(now, ".0f") if now is not None else "?",
+               format(_shown[k], "d") if now is not None else "?",
                e(d.get("name", k)), move, e(d.get("gold", "")),
                e(_o.NARRATIVE.get(k, ""))))
 
@@ -1647,6 +1694,12 @@ function closedText(){
         paint(mid + basis);
       } else {
         paintToken(mid);
+        // The weekend path has to stamp the badge too. stampLive used to be
+        // reachable only from pullSpot, which only runs while the market is
+        // open - so from Friday night to Monday morning the badge sat on
+        // "checking for live prices" for ever, which is the exact
+        // can't-tell-if-it-is-alive problem it was added to solve.
+        stampLive(true);
       }
     }).catch(fail);
   }
@@ -1684,6 +1737,9 @@ function closedText(){
   pull();
   setInterval(pull, 5000);
   if (C.open){ pullSpot(); setInterval(pullSpot, 60000); }
+  // Nothing has answered yet: say so rather than leaving the reassuring
+  // "checking" text up for ever on a page whose scripts cannot reach out.
+  setTimeout(function(){ if (!liveEverWorked) stampLive(false); }, 12000);
 
   if (!C.open){
     // The bank market is shut, but tokenised gold trades around the clock and
@@ -3046,7 +3102,7 @@ def render(snap, news):
         "callcard": call_card(
             snap.get("posterior"),
             snap.get("scenarios_plain") or snap.get("scenarios"),
-            ((snap.get("indicators") or {}).get("spot") or {}).get("price")),
+            ((snap.get("indicators") or {}).get("spot") or {}).get("price"), fc.get("path")),
         "missing": missing_block(snap),
         "position": position_block(snap, load_cfg()),
         "retail": retail_block(snap),

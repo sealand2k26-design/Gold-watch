@@ -1281,8 +1281,16 @@ def spot_session():
     base = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@%s/v1/currencies/xau.json"
     today = datetime.now(timezone.utc).date()
     seen = []
-    for back in range(1, 7):
+    for back in range(1, 10):
         d = today - timedelta(days=back)
+        # This dataset publishes a value every calendar day, and on Saturday
+        # and Sunday it simply carries Friday's figure forward with a few
+        # cents of noise. Taking the first one found meant that on a Monday
+        # the page measured the session against a Sunday "close" that no
+        # exchange ever printed, and then labelled it Friday's. Walk past
+        # the weekend to the last day the market was actually open.
+        if d.weekday() >= 5:
+            continue
         try:
             r = session("plain").get(base % d.isoformat(), timeout=(5, 8))
             if r.status_code != 200:

@@ -1098,6 +1098,90 @@ def check_evidence_not_double_counted(doc, snap, r):
          "(lead %s at %.0f%%)" % (max(mine, key=mine.get), max(mine.values())))
 
 
+def check_previous_close_is_a_trading_day(doc, snap, r):
+    """The close we measure against must be a day the market was open.
+
+    The dated spot dataset publishes a value every calendar day and
+    simply carries Friday's figure forward through the weekend with a
+    few cents of noise. Walking back one day from a Monday therefore
+    picked up a Sunday "close" no exchange ever printed, and the page
+    labelled it Friday's. The session move, the live-vs-close arrow and
+    the weekend panel were all measured against a number that did not
+    exist.
+    """
+    import datetime as _dt
+    ss = ((snap.get("indicators") or {}).get("spotsess") or {})
+    d = ss.get("their_date")
+    if not d:
+        r.warn("skipped: no dated previous close this run")
+        return
+    try:
+        day = _dt.date.fromisoformat(d)
+    except Exception:
+        r.fail("the previous close carries an unparseable date", str(d))
+        return
+    if day.weekday() >= 5:
+        r.fail("the previous close is dated %s, a %s"
+               % (d, day.strftime("%A")),
+               "spot gold does not close on a weekend - this is a "
+               "carried-forward value being treated as a session close")
+        return
+    prior = ss.get("prior_date")
+    if prior:
+        try:
+            pd = _dt.date.fromisoformat(prior)
+            if pd.weekday() >= 5:
+                r.fail("the session before last is dated %s, a %s"
+                       % (prior, pd.strftime("%A")), "same carry-forward fault")
+                return
+        except Exception:
+            pass
+    r.ok("the previous close is %s, a %s" % (d, day.strftime("%A")))
+
+
+def check_the_call_has_one_low(doc, snap, r):
+    """One forecast, one answer to how far it falls.
+
+    The card on the first screen used to take the lowest midpoint of the
+    quarterly bands in outlook.py, while the dated path in config - the
+    one the chart draws and the one the engine scores itself against -
+    marked a different, lower figure as "The low". The page therefore
+    printed $3,450 at the top and $3,280 further down for the same
+    event. Whichever is right, it cannot be both.
+    """
+    fc = snap.get("forecast") or {}
+    path = fc.get("path") or []
+    lows = [p.get("gold") for p in path if p.get("gold")]
+    if not lows:
+        r.warn("skipped: no dated path to check the call against")
+        return
+    low = min(lows)
+    txt = _text(doc)
+    m = re.search(r"low of this cycle prints near \$([0-9,]+)", txt)
+    if not m:
+        r.warn("skipped: the call card is not on the page")
+        return
+    shown = float(m.group(1).replace(",", ""))
+    if abs(shown - low) > 1:
+        r.fail("the call card says the low is $%s but the dated path "
+               "bottoms at $%s" % (format(shown, ",.0f"), format(low, ",.0f")),
+               "two different lows for one forecast")
+        return
+    # and the quarterly band it falls in must actually contain it
+    try:
+        import outlook as _o
+        bands = [(lo, hi) for _p, lo, hi, _m, _w in _o.PATH]
+        if not any(lo <= low <= hi for lo, hi in bands):
+            r.fail("the dated low of $%s falls outside every band in the "
+                   "written call" % format(low, ",.0f"),
+                   "the narrative and the dated path disagree")
+            return
+    except Exception:
+        pass
+    r.ok("the call quotes one low, $%s, and it sits inside the written "
+         "range" % format(low, ",.0f"))
+
+
 def check_call_dated_and_fresh(doc, snap, r):
     """The written call must carry its date and must not quietly rot.
 
@@ -1155,13 +1239,30 @@ def check_call_dated_and_fresh(doc, snap, r):
         r.fail("the call section was not found", "heading may have changed")
         return
     shown = set(re.findall(r">(\d{1,3})%</span>", sec))
-    want = set(format(v, ".0f") for v in post.values())
+    # Compare against the same whole numbers the page is allowed to print.
+    # Rounding each weight independently made them sum to 101, so the
+    # renderer uses largest-remainder; this check has to use the identical
+    # rule or it rejects the corrected figures.
+    try:
+        import make_report as _mr
+        want = set(str(v) for v in _mr.pct_ints(post).values())
+    except Exception:
+        want = set(format(v, ".0f") for v in post.values())
     rogue = shown - want
     if rogue:
         r.fail("the call shows a probability the engine did not produce",
                "page says %s, engine says %s"
                % (", ".join(sorted(rogue)), ", ".join(sorted(want))))
         return
+    try:
+        import make_report as _mr2
+        ints = _mr2.pct_ints(post)
+        if sum(ints.values()) != 100:
+            r.fail("the printed probabilities do not sum to 100",
+                   "they print as %s" % ", ".join(str(v) for v in ints.values()))
+            return
+    except Exception:
+        pass
     lead = max(post, key=post.get)
     r.ok("the call is dated %s (%dd), uses the engine's own weights, "
          "lead scenario %s at %.0f%%" % (_o.CALL_DATE, age, lead, post[lead]))
@@ -2014,6 +2115,8 @@ def run(doc, snap):
     check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)
     check_evidence_not_double_counted(doc, snap, r)
+    check_previous_close_is_a_trading_day(doc, snap, r)
+    check_the_call_has_one_low(doc, snap, r)
     check_call_dated_and_fresh(doc, snap, r)
     check_browser_levels_match_config(doc, snap, r)
     check_no_unconfirmed_holding(doc, snap, r)

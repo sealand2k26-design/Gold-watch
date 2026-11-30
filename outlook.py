@@ -43,7 +43,8 @@ PATH = [
     ("December 2026", 3400, 3750, 3650,
      "The hike is priced. The dot plot is the event, not the decision."),
     ("Q1 2027", 3200, 3800, 3450,
-     "Where I expect the low of the whole cycle to print."),
+     "The low of the whole cycle prints inside this quarter - I expect "
+     "about $3,280 in February, basing near $3,450 by the end of March."),
     ("Mid 2027", 3600, 4200, 3900,
      "Base building once the hiking stops."),
     ("End 2027", 4000, 4900, 4400,

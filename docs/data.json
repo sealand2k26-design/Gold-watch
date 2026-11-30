@@ -64,8 +64,8 @@
   },
   "dxy": {
    "base": 103.713,
-   "diff": 0.488,
-   "now": 104.201,
+   "diff": 0.486,
+   "now": 104.199,
    "pct": 0.47
   },
   "fedfunds": {
@@ -76,9 +76,9 @@
   },
   "gold": {
    "base": 3655.08,
-   "diff": -7.15,
-   "now": 3647.93,
-   "pct": -0.2
+   "diff": -6.53,
+   "now": 3648.55,
+   "pct": -0.18
   },
   "ndx": {
    "base": -16.5818,
@@ -128,14 +128,14 @@
   },
   "silver": {
    "base": 44.43,
-   "diff": -0.21,
-   "now": 44.22,
-   "pct": -0.47
+   "diff": -0.215,
+   "now": 44.215,
+   "pct": -0.48
   }
  },
  "forecast": {
-  "actual": 3647.93,
-  "error_pct": 1.56,
+  "actual": 3648.55,
+  "error_pct": 1.57,
   "expected_today": 3592,
   "invalidation": 3268,
   "key_bet": "Gold trades below $3,400 before it trades above $4,000 (70%)",
@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-11-30 08:41:01 UTC",
+ "generated": "2026-11-30 08:41:05 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.05999999999999961,
@@ -230,11 +230,11 @@
   },
   "dxy": {
    "asof": "2026-11-30 08:30 UTC",
-   "change_pct": 0.18,
-   "drawdown_pct": -0.11407179368514431,
+   "change_pct": 0.178,
+   "drawdown_pct": -0.11598897160486343,
    "peak": 104.31999969482422,
    "peak_date": "23 Nov 2026",
-   "price": 104.201,
+   "price": 104.199,
    "trough": 96.22000122070312
   },
   "fedfunds": {
@@ -245,7 +245,7 @@
   },
   "fedodds": {},
   "fxlive": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:03Z",
    "inr": 93.0,
    "n_ok": 3,
    "n_tried": 3,
@@ -280,12 +280,12 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-11-30T08:41:00Z",
+   "asof": "2026-11-30T08:41:03Z",
    "aum_usd": 120072651176.79,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 27 2026",
    "unit": "tonnes",
-   "value": 1023.8
+   "value": 1023.6
   },
   "gold": {
    "asof": "2026-11-30 08:30 UTC",
@@ -479,7 +479,7 @@
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:03Z",
    "each": {
     "bankbazaar.com": {
      "22": 11845.0,
@@ -537,14 +537,14 @@
   },
   "published": {
    "india": {
-    "asof": "2026-11-30T08:41:01Z",
+    "asof": "2026-11-30T08:41:04Z",
     "each": [
      {
       "rows": {
-       "18k": 8151.6,
-       "21k": 9510.2,
-       "22k": 9955.82,
-       "24k": 10868.8
+       "18k": 8148.74,
+       "21k": 9506.86,
+       "22k": 9952.33,
+       "24k": 10864.99
       },
       "source": "livepriceofgold.com"
      }
@@ -553,22 +553,22 @@
      "18k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 8151.6
+      "value": 8148.74
      },
      "21k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 9510.2
+      "value": 9506.86
      },
      "22k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 9955.82
+      "value": 9952.33
      },
      "24k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 10868.8
+      "value": 10864.99
      }
     },
     "sources": [
@@ -576,7 +576,7 @@
     ]
    },
    "ksa": {
-    "asof": "2026-11-30T08:41:01Z",
+    "asof": "2026-11-30T08:41:04Z",
     "each": [
      {
       "rows": {
@@ -589,10 +589,10 @@
      },
      {
       "rows": {
-       "18k": 330.23,
-       "21k": 385.27,
-       "22k": 403.32,
-       "24k": 440.31
+       "18k": 330.12,
+       "21k": 385.14,
+       "22k": 403.18,
+       "24k": 440.16
       },
       "source": "livepriceofgold.com"
      }
@@ -600,23 +600,23 @@
     "karats": {
      "18k": {
       "n": 2,
-      "spread_pct": 0.051,
-      "value": 330.31
+      "spread_pct": 0.085,
+      "value": 330.26
      },
      "21k": {
       "n": 2,
-      "spread_pct": 0.049,
-      "value": 385.37
+      "spread_pct": 0.083,
+      "value": 385.3
      },
      "22k": {
       "n": 2,
-      "spread_pct": 0.124,
-      "value": 403.57
+      "spread_pct": 0.159,
+      "value": 403.5
      },
      "24k": {
       "n": 2,
-      "spread_pct": 0.041,
-      "value": 440.4
+      "spread_pct": 0.075,
+      "value": 440.33
      }
     },
     "sources": [
@@ -632,14 +632,14 @@
    "value": 2.73
   },
   "retail": {
-   "asof": "2026-11-30T08:41:00Z",
+   "asof": "2026-11-30T08:41:03Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
-    "18": 2.47,
-    "21": 2.64,
-    "22": 2.44,
-    "24": 4.82
+    "18": 2.45,
+    "21": 2.62,
+    "22": 2.42,
+    "24": 4.8
    },
    "rates": {
     "18": 338.0,
@@ -652,33 +652,33 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:02Z",
    "next_change": "2026-12-04T22:00:00Z",
    "next_change_epoch": 1796421600,
    "open": true
   },
   "silver": {
    "asof": "2026-11-30 08:30 UTC",
-   "change_pct": 1.185,
-   "drawdown_pct": -61.574557441424105,
+   "change_pct": 1.174,
+   "drawdown_pct": -61.578902244969846,
    "peak": 115.08000183105469,
    "peak_date": "26 Jan 2026",
-   "price": 44.22,
+   "price": 44.215,
    "trough": 40.051998138427734
   },
   "spot": {
-   "ask": 3648.2,
-   "asof": "2026-11-30T08:41:00Z",
+   "ask": 3648.88,
+   "asof": "2026-11-30T08:41:03Z",
    "basis": "live",
-   "bid": 3647.7,
+   "bid": 3648.37,
    "n_ok": 1,
    "n_tried": 3,
-   "price": 3647.93,
+   "price": 3648.55,
    "sources": [
     {
      "grade": "live",
      "name": "Swissquote bank feed",
-     "price": 3647.93,
+     "price": 3648.55,
      "used": true
     },
     {
@@ -696,36 +696,36 @@
    ],
    "spread_pct": 0.0,
    "spread_usd": 0.0,
-   "token_check": 3635.92
+   "token_check": 3636.58
   },
   "spotchg": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:02Z",
    "change_pct": -1.22
   },
   "spotsess": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:02Z",
    "basis": "live price against the 2026-11-29 close",
    "last_session_pct": 0.0,
    "live_vs_close": true,
    "prev_close": 3654.51,
    "prior_close": 3654.49,
    "prior_date": "2026-11-28",
-   "session_pct": -0.18,
+   "session_pct": -0.16,
    "source": "currency-api dated XAU/USD",
    "their_date": "2026-11-29"
   },
   "token": {
-   "asof": "2026-11-30T08:40:59Z",
+   "asof": "2026-11-30T08:41:03Z",
    "n_ok": 3,
-   "price": 3635.92,
+   "price": 3636.58,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3635.92
+     "price": 3636.58
     },
     {
      "name": "Kraken XAUT",
-     "price": 3635.65
+     "price": 3635.85
     },
     {
      "name": "OKX PAXG",
@@ -756,7 +756,7 @@
   "basis": "spot",
   "futures_usd_oz": 3678.9,
   "fx": {
-   "inr_asof": "2026-11-30T08:40:59Z",
+   "inr_asof": "2026-11-30T08:41:03Z",
    "usdinr": 93.0,
    "usdsar": 3.75,
    "usdsar_market": 3.7518
@@ -780,54 +780,54 @@
     "rows": [
      {
       "basis": "published",
-      "computed": 439.81,
-      "gap_pct": 0.133,
+      "computed": 439.89,
+      "gap_pct": 0.1,
       "karat": "24k",
       "n_sources": 2,
-      "prem_measured": 4.68,
-      "published": 440.4,
+      "prem_measured": 4.69,
+      "published": 440.33,
       "purity": 1.0,
       "purity_pct": 100.0,
-      "raw": 440.4,
+      "raw": 440.33,
       "with_premium": 461.0
      },
      {
       "basis": "computed",
-      "computed": 403.16,
+      "computed": 403.23,
       "gap_pct": 0.0,
       "karat": "22k",
       "n_sources": 0,
-      "prem_measured": 2.44,
-      "published": 403.57,
+      "prem_measured": 2.42,
+      "published": 403.5,
       "purity": 0.9166666666666666,
       "purity_pct": 91.7,
-      "raw": 403.16,
+      "raw": 403.23,
       "with_premium": 413.0
      },
      {
       "basis": "published",
-      "computed": 384.84,
-      "gap_pct": 0.138,
+      "computed": 384.9,
+      "gap_pct": 0.103,
       "karat": "21k",
       "n_sources": 2,
-      "prem_measured": 2.5,
-      "published": 385.37,
+      "prem_measured": 2.52,
+      "published": 385.3,
       "purity": 0.875,
       "purity_pct": 87.5,
-      "raw": 385.37,
+      "raw": 385.3,
       "with_premium": 395.0
      },
      {
       "basis": "published",
-      "computed": 329.86,
-      "gap_pct": 0.136,
+      "computed": 329.92,
+      "gap_pct": 0.104,
       "karat": "18k",
       "n_sources": 2,
-      "prem_measured": 2.33,
-      "published": 330.31,
+      "prem_measured": 2.34,
+      "published": 330.26,
       "purity": 0.75,
       "purity_pct": 75.0,
-      "raw": 330.31,
+      "raw": 330.26,
       "with_premium": 338.0
      }
     ],
@@ -845,7 +845,7 @@
     "premium_entered": "2026-11-04",
     "premium_label": "Indian market rate (bankbazaar.com, goodreturns.in)",
     "premium_measured": true,
-    "premium_pct": 16.86,
+    "premium_pct": 16.84,
     "premium_source": "bankbazaar.com, goodreturns.in",
     "premium_spread_pct": {
      "22": 0.851,
@@ -854,28 +854,28 @@
     "rows": [
      {
       "basis": "computed",
-      "computed": 10907.38,
+      "computed": 10909.24,
       "gap_pct": 0.0,
       "karat": "24k",
       "n_sources": 0,
-      "prem_measured": 15.75,
-      "published": 10868.8,
+      "prem_measured": 15.73,
+      "published": 10864.99,
       "purity": 1.0,
       "purity_pct": 100.0,
-      "raw": 10907.38,
+      "raw": 10909.24,
       "with_premium": 12625.0
      },
      {
       "basis": "computed",
-      "computed": 9998.43,
+      "computed": 10000.13,
       "gap_pct": 0.0,
       "karat": "22k",
       "n_sources": 0,
-      "prem_measured": 17.97,
-      "published": 9955.82,
+      "prem_measured": 17.95,
+      "published": 9952.33,
       "purity": 0.9166666666666666,
       "purity_pct": 91.7,
-      "raw": 9998.43,
+      "raw": 10000.13,
       "with_premium": 11795.0
      }
     ],
@@ -887,7 +887,7 @@
    "ksa_gram_24k": 415.95,
    "usd_oz": 3450.0
   },
-  "world_usd_oz": 3647.93
+  "world_usd_oz": 3648.55
  },
  "manual": {
   "cb_buying_tonnes_q": {
@@ -1079,10 +1079,10 @@
  "plain": {
   "action": {
    "label": "HOLD \u2014 NOTHING TO DO",
-   "text": "$3,648 sits inside the normal range. Nothing in the plan triggers here, so just wait. The next real decision point is the Fed meeting on 9 December.",
+   "text": "$3,649 sits inside the normal range. Nothing in the plan triggers here, so just wait. The next real decision point is the Fed meeting on 9 December.",
    "tone": "neutral"
   },
-  "headline": "Gold is $3,648 an ounce and barely moved today.",
+  "headline": "Gold is $3,649 an ounce and barely moved today.",
   "lines": [
    {
     "icon": "=",

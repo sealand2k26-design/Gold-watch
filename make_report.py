@@ -1421,7 +1421,7 @@ def live_block(snap):
   var C = CONFIG_JSON;
   var $ = function(i){ return document.getElementById(i); };
   var ticks = [], last = null;
-  function f(n, d){ return n.toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d}); }
+  function f(n, d){ /* Python rounds a dead-on half to even, JS rounds it away from zero, so a value landing exactly on 337.995 printed 338.00 from the server and 337.99 in the browser. Nudge by a billionth of a unit so both sides fall the same way; it cannot move any figure a reader can see. */ n = n + (n < 0 ? -1e-9 : 1e-9); return n.toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d}); }
 
   function draw(){
     if (ticks.length < 2) return;
@@ -1953,7 +1953,7 @@ def position_block(snap, cfg):
 (function(){
   var ENTRY = ENTRY_SAR_JS, oz = 31.1034768, fx = FX_JS;
   window.lvHooks = window.lvHooks || [];
-  function f(n,d){ return n.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  function f(n,d){ /* Python rounds a dead-on half to even, JS rounds it away from zero, so a value landing exactly on 337.995 printed 338.00 from the server and 337.99 in the browser. Nudge by a billionth of a unit so both sides fall the same way; it cannot move any figure a reader can see. */ n = n + (n < 0 ? -1e-9 : 1e-9); return n.toLocaleString(undefined, {minimumFractionDigits:d, maximumFractionDigits:d}); }
   var lastP = null;
   function upd(p, m){
     // What your gold is worth is what a shop would pay, so when the bank market
@@ -2246,7 +2246,8 @@ def zakat_block(snap):
         'var oz=31.1034768, fx=%s, live=null, ZKCAL=%s;'
         'window.lvHooks = window.lvHooks || [];'
         'function $(i){ return document.getElementById(i); }'
-        'function f(n,d){ return n.toLocaleString(undefined,'
+        'function f(n,d){ n = n + (n < 0 ? -1e-9 : 1e-9);'
+        ' return n.toLocaleString(undefined,'
         '{minimumFractionDigits:d,maximumFractionDigits:d}); }'
         'function calc(){'
         'var out=$("zkOut"); if(!out) return;'

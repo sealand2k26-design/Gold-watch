@@ -655,6 +655,100 @@ CORE_SOURCES = (
 )
 
 
+def check_live_price_is_actually_live(doc, snap, r):
+    """While the market trades, the headline price must be a traded price.
+
+    This is the bug the owner caught and every one of the previous 43
+    checks missed. The spot median averaged a live bank feed with the
+    jsDelivr dataset, which publishes once a day. All weekend those two
+    agree exactly, so the whole gate passed for days. At 06:07 on Monday
+    30 Nov the dataset was still carrying Friday's 3654.51 against a bank
+    feed of 3669.99, and the page published 3662.25 - a price that existed
+    on no screen anywhere - while reporting the session as 0.00% because
+    the move was being measured between two past closes.
+
+    The lesson is in the test, not just the fix: the system was only ever
+    exercised in the state where the fault was invisible.
+    """
+    ind = snap.get("indicators") or {}
+    spot = ind.get("spot") or {}
+    sess = ind.get("session") or {}
+    ss = ind.get("spotsess") or {}
+    price = spot.get("price")
+    if price is None:
+        r.warn("no spot price to audit", "")
+        return
+    if not sess.get("open"):
+        r.ok("market is shut - a published close is the correct price to "
+             "show (%s)" % spot.get("basis", "n/a"))
+        return
+
+    # 1. nothing that prints once a day may be inside a live price
+    used_grades = [q.get("grade") for q in (spot.get("sources") or [])
+                   if q.get("used")]
+    stale = [g for g in used_grades if g != "live"]
+    if stale:
+        r.fail("the live price includes a source that is not live",
+               "grades used: %s - a once-a-day close cannot be averaged "
+               "into a traded price" % ", ".join(sorted(set(used_grades))))
+        return
+
+    # 1b. Labels can lie. The first version of this check only read the
+    # grade string, so simply relabelling the daily dataset "live" walked
+    # straight past it - the metadata was the thing that was wrong in the
+    # first place. Test the numbers instead: a genuinely live feed does
+    # not print the previous session's close to the cent. If two or more
+    # sources are being averaged and one of them is sitting exactly on the
+    # last close, that one is a stale daily print.
+    used_srcs = [q for q in (spot.get("sources") or []) if q.get("used")]
+    prev = ss.get("prev_close")
+    if prev and len(used_srcs) > 1:
+        frozen = [q for q in used_srcs
+                  if q.get("price") is not None
+                  and abs(float(q["price"]) - float(prev)) < 0.02]
+        moving = [q for q in used_srcs
+                  if q.get("price") is not None
+                  and abs(float(q["price"]) / float(prev) - 1) > 0.001]
+        if frozen and moving:
+            r.fail("a stale daily close is being averaged into the live "
+                   "price",
+                   "%s is still exactly on the %s close (%.2f) while %s "
+                   "reads %.2f"
+                   % (frozen[0].get("name", "a source"),
+                      ss.get("their_date", "previous"), float(prev),
+                      moving[0].get("name", "another source"),
+                      float(moving[0]["price"])))
+            return
+
+    # 2. it must agree with the always-on token market
+    tok = spot.get("token_check")
+    if tok:
+        gap = abs(price / tok - 1) * 100
+        if gap > 2.0:
+            r.fail("the published price disagrees with the 24h gold market",
+                   "page %.2f vs PAXG/XAUT %.2f (%.1f%%)"
+                   % (price, tok, gap))
+            return
+
+    # 3. the session move must be measured against the live price
+    if ss.get("prev_close") and not ss.get("live_vs_close"):
+        r.fail("the session move is not measured against the live price",
+               "it is comparing two past closes, so it reads flat while "
+               "the market moves")
+        return
+    if ss.get("prev_close") and ss.get("session_pct") is not None:
+        want = round((price / ss["prev_close"] - 1) * 100, 2)
+        if abs(want - ss["session_pct"]) > 0.02:
+            r.fail("the session move does not match the published price",
+                   "page %.2f%%, recomputed %.2f%%"
+                   % (ss["session_pct"], want))
+            return
+    r.ok("market open: price %.2f from live feeds only, within %.2f%% of "
+         "the 24h token market, session move %+.2f%% measured live"
+         % (price, abs(price / tok - 1) * 100 if tok else 0.0,
+            ss.get("session_pct") or 0.0))
+
+
 def check_alert_level_tracks_the_plan(doc, snap, r):
     """The alert level must be the level of the buy that is actually next.
 
@@ -1792,6 +1886,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_live_price_is_actually_live(doc, snap, r)
     check_alert_level_tracks_the_plan(doc, snap, r)
     check_stale_news_cannot_block_the_page(doc, snap, r)
     check_call_visible_and_consistent(doc, snap, r)

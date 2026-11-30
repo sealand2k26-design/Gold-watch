@@ -460,7 +460,14 @@ def track_forecast(gold_price, cfg):
 
     err = None
     if gold_price and expected:
-        err = (gold_price / expected - 1) * 100
+        # Measure against the number the page actually prints. The page
+        # shows the expected price rounded to the dollar and then states
+        # how far off it is; computing that percentage from the unrounded
+        # value made the two disagree by a hundredth or two, which the
+        # one-gold-basis check caught the moment live prices started
+        # moving again. The reader must be able to redo the arithmetic
+        # with the figures in front of them.
+        err = (gold_price / round(expected) - 1) * 100
 
     return {
         "expected_today": round(expected) if expected else None,
@@ -1301,7 +1308,16 @@ def spot_session():
     if len(seen) > 1:
         out["prior_close"] = seen[1][1]
         out["prior_date"] = seen[1][0]
-        out["session_pct"] = round((close / seen[1][1] - 1) * 100, 2)
+        # The move between the two most recent PUBLISHED closes. While the
+        # market is shut that is the right answer to "how did gold do?".
+        out["last_session_pct"] = round((close / seen[1][1] - 1) * 100, 2)
+        out["session_pct"] = out["last_session_pct"]
+
+    # While the market is OPEN this is the wrong answer, and the live
+    # correction is applied in build_snapshot - NOT here. Fetching the live
+    # price a second time inside this function made the page disagree with
+    # itself by a couple of basis points, because the two reads happened a
+    # second apart on a moving market. One price per build, read once.
     return out
 
 
@@ -1353,9 +1369,22 @@ def _goldapi_xau():
 # "fine" = quotes to the cent. "coarse" = rounds hard (gold-api sat at exactly
 # 3650.00 for twenty minutes while a bank feed moved), so it is kept only as a
 # fallback and never allowed to pull a precise median off true.
+# Grade by HOW FRESH a source is, not only how precise it is.
+#
+# The jsDelivr currency-api dataset publishes one value a day. All weekend
+# that is identical to the live price, so averaging it into the median was
+# invisible and every check passed. The moment the market reopened on
+# Monday 30 Nov it was still carrying Friday's 3654.51 while the bank feed
+# read 3669.99, and the median it produced - 3662.25 - was a price that
+# existed nowhere. The page looked frozen while gold moved, which is
+# exactly what the owner reported.
+#
+#   "live"  - quotes continuously; may be used for the displayed price
+#   "daily" - one print per day; previous-close reference ONLY
+#   "coarse"- live but rounded/jumpy; cross-check and browser anchor only
 SPOT_SOURCES = [
-    ("Swissquote bank feed", _sq_xau, "fine"),
-    ("jsDelivr XAU dataset", _jsd_xau, "fine"),
+    ("Swissquote bank feed", _sq_xau, "live"),
+    ("jsDelivr XAU dataset", _jsd_xau, "daily"),
     ("gold-api.com", _goldapi_xau, "coarse"),
 ]
 
@@ -1811,8 +1840,19 @@ def spot_gold():
         n = len(v)
         return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2.0
 
-    fine = [q for q in quotes if q["grade"] == "fine"]
-    pool = fine if len(fine) >= 2 else quotes
+    live = [q for q in quotes if q["grade"] == "live"]
+    daily = [q for q in quotes if q["grade"] == "daily"]
+    basis = "live"
+    if live:
+        pool = live
+    elif daily:
+        # Nothing is quoting. Show the last published close and say so,
+        # rather than silently averaging a stale number into a live one.
+        pool = daily
+        basis = "last published close - no live feed answered"
+    else:
+        pool = quotes
+        basis = "coarse feed only"
     mid = _median([q["price"] for q in pool])
 
     # outvote anything more than 1% away, then re-take the middle
@@ -1821,6 +1861,32 @@ def spot_gold():
     kept = [q["price"] for q in quotes if q["used"]]
     if kept:
         mid = _median(kept)
+
+    # A single live feed carries the page, so it does not get to be wrong
+    # unchallenged. PAXG and XAUT trade against gold around the clock on
+    # venues with nothing to do with Swissquote; if the bank feed disagrees
+    # with that market by more than 2%, the last published close is safer.
+    sanity = None
+    try:
+        # token_gold() returns a dict with a "venues" list - not tuples.
+        # Unpacking it as tuples raised, the except swallowed it, and the
+        # safety net silently did nothing. Read the shape, do not guess it.
+        _tg = token_gold() or {}
+        toks = [float(v["price"]) for v in (_tg.get("venues") or [])
+                if v.get("price") and 200 < float(v["price"]) < 20000]
+        if toks:
+            sanity = _median(toks)
+    except Exception as _exc:                              # noqa: BLE001
+        print("   spot sanity check unavailable: %s" % _exc)
+        sanity = None
+    if sanity and mid and abs(mid / sanity - 1) > 0.02 and daily:
+        gap = abs(mid / sanity - 1) * 100
+        for q in quotes:
+            q["used"] = q in daily
+        kept = [q["price"] for q in daily]
+        mid = _median(kept)
+        basis = ("live feed disagreed with the 24h token market by %.1f%% "
+                 "- showing the last published close instead" % gap)
 
     used = kept
     spread = (max(used) - min(used)) if len(used) > 1 else 0.0
@@ -1835,6 +1901,8 @@ def spot_gold():
         "n_tried": len(SPOT_SOURCES),
         "spread_usd": round(spread, 2),
         "spread_pct": round(spread / mid * 100, 3) if mid else 0.0,
+        "basis": basis,
+        "token_check": round(sanity, 2) if sanity else None,
     }
 
 
@@ -2057,6 +2125,26 @@ def build_snapshot():
                 indicators[k] = fut.result(timeout=30) or {}
             except Exception:
                 indicators[k] = {}
+
+    # "How did gold do?" has two different correct answers.
+    #
+    # The dated XAU dataset prints once a day, so the move between its two
+    # most recent closes is the right answer while the market is shut. On
+    # Monday 30 Nov, with the market open, it was still comparing Friday
+    # with Thursday and reporting 0.00% - the page read flat while gold was
+    # up eleven dollars, which is what the owner saw and reported. When the
+    # market is open, measure the live price against the last close, using
+    # the same single spot figure the rest of the page quotes.
+    _ss = indicators.get("spotsess") or {}
+    _sp = (indicators.get("spot") or {}).get("price")
+    if _ss.get("session_pct") is not None:
+        _ss.setdefault("last_session_pct", _ss["session_pct"])
+    if (indicators.get("session") or {}).get("open") and _sp and _ss.get("prev_close"):
+        _ss["session_pct"] = round((_sp / _ss["prev_close"] - 1) * 100, 2)
+        _ss["live_vs_close"] = True
+        _ss["basis"] = ("live price against the %s close"
+                        % _ss.get("their_date", "previous"))
+        indicators["spotsess"] = _ss
 
     # FRED throttles bursts — run these one at a time, cached for an hour.
     macro_jobs = [

@@ -1497,9 +1497,10 @@ def live_block(snap):
   // Without this the page looks identical whether it is ticking live or
   // frozen solid - which is exactly what it looks like inside a sandboxed
   // preview with no network, and why the owner could not see any change.
-  var lastGood = 0, liveEverWorked = false;
-  function stampLive(ok){
+  var lastGood = 0, liveEverWorked = false, snapAge = null;
+  function stampLive(ok, snapAgeMin){
     if (ok){ lastGood = Date.now(); liveEverWorked = true; }
+    if (typeof snapAgeMin === 'number') snapAge = snapAgeMin;
     var el = $('lvDot');
     if (el) el.style.background = ok ? '#2f9e44' : '#d6336c';
     var age = lastGood ? Math.round((Date.now() - lastGood) / 1000) : null;
@@ -1509,6 +1510,15 @@ def live_block(snap):
       badge.textContent = 'NOT UPDATING \u2014 showing the price from ' + C.builtAt;
       badge.style.background = '#fdecef'; badge.style.color = '#b02a37';
       badge.style.border = '1px solid #f0b6bf';
+    } else if (age !== null && age < 30 && snapAge !== null && snapAge > 45){
+      // The price is tracking, but the robot that refreshes everything
+      // else on this page has not run. Say so - the headline being right
+      // is not the same as the page being current.
+      var hh = Math.floor(snapAge / 60), mm = Math.round(snapAge % 60);
+      badge.textContent = 'PRICE LIVE \u00b7 rest of the page last refreshed '
+        + (hh ? hh + 'h ' + mm + 'm' : mm + 'm') + ' ago';
+      badge.style.background = '#fff4e5'; badge.style.color = '#9a6b2f';
+      badge.style.border = '1px solid #e8c9a0';
     } else if (age !== null && age < 30){
       badge.textContent = 'LIVE \u00b7 updated ' + age + 's ago';
       badge.style.background = '#e9f7ec'; badge.style.color = '#1d6b2b';
@@ -1565,7 +1575,12 @@ def live_block(snap):
           if (Math.abs(d) / base < 0.015) shown = base + d;
         }
         setSpot(shown);
-        stampLive(true);
+        var mins = null;
+        if (sp.asof){
+          var t = Date.parse(sp.asof);
+          if (!isNaN(t)) mins = (Date.now() - t) / 60000;
+        }
+        stampLive(true, mins);
       });
     }).catch(function(){
       // Same-origin snapshot unreachable - last resort is the coarse feed

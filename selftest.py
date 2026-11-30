@@ -655,6 +655,40 @@ CORE_SOURCES = (
 )
 
 
+def check_published_crosscheck_covers_every_karat(doc, snap, r):
+    """Every karat this page quotes should be checked against the market.
+
+    The page prints a shop table for 24k, 22k, 21k and 18k. The published
+    cross-check existed to prove those figures against what Saudi price
+    sites actually quote - but the livepriceofgold reader only matched
+    their summary table, which carries 24K, 22K and 21K and not 18K. So
+    18k was quietly running on a single source with nothing to compare
+    it against, which is exactly the blind spot the cross-check was
+    built to remove.
+
+    A feed being down is not a reason to refuse to publish, so a thin
+    karat warns rather than fails.
+    """
+    pub = ((snap.get("indicators") or {}).get("published") or {})
+    ksa = (pub.get("ksa") or {}).get("karats") or {}
+    if not ksa:
+        r.warn("skipped: no published Saudi table was readable this run")
+        return
+    thin = [k for k in ("24k", "22k", "21k", "18k")
+            if (ksa.get(k) or {}).get("n", 0) < 2]
+    missing = [k for k in ("24k", "22k", "21k", "18k") if k not in ksa]
+    if missing:
+        r.warn("skipped: no published figure for %s this run"
+               % ", ".join(missing))
+        return
+    if thin:
+        r.warn("skipped: %s cross-checked against a single source only"
+               % ", ".join(thin))
+        return
+    r.ok("all four karats are cross-checked against %d published sources"
+         % max((ksa[k].get("n", 0) for k in ksa), default=0))
+
+
 def check_page_admits_when_it_is_not_updating(doc, snap, r):
     """A frozen page must not look identical to a ticking one.
 
@@ -695,6 +729,12 @@ def check_page_admits_when_it_is_not_updating(doc, snap, r):
     if not any("gold-api" in n for n in names):
         r.warn("skipped: the snapshot carries no continuous reference feed "
                "this run, so the page will show the published price alone")
+        return
+    # a live headline on a page whose other figures have gone stale is
+    # still a stale page - the badge has to separate the two
+    if "rest of the page last refreshed" not in doc:
+        r.fail("the badge cannot report a stalled refresh",
+               "a live price would mask every other figure being hours old")
         return
     m = re.search(r'"builtAt":\s*"([^"]+)"', doc)
     if not m:
@@ -1935,6 +1975,7 @@ def run(doc, snap):
     check_chart_change(doc, snap, r)
     check_feed_counts(doc, snap, r)
     check_spread_claims(doc, snap, r)
+    check_published_crosscheck_covers_every_karat(doc, snap, r)
     check_page_admits_when_it_is_not_updating(doc, snap, r)
     check_live_price_is_actually_live(doc, snap, r)
     check_alert_level_tracks_the_plan(doc, snap, r)

@@ -1469,15 +1469,32 @@ def _lpog(country):
     t = html_mod.unescape(re.sub(r"<[^>]+>", "|", t))
     t = re.sub(r"[|\s]*\|[|\s]*", "|", t)
     out = {}
+    # Their summary table at the top only carries 24K, 22K and 21K. The 18K
+    # figure - which this page quotes, because Saudi shops sell 18K - lives
+    # further down in the per-gram breakdown under a different label. Reading
+    # only the summary left 18K with a single source and no cross-check.
+    pats = {
+        24: [r"\|24K Gold/gram\|[^|]*\|([0-9][0-9,]*\.?[0-9]*)\|",
+             r"\|1 GRAM GOLD 24K\|([0-9][0-9,]*\.?[0-9]*)\|"],
+        22: [r"\|22K Gold/gram\|[^|]*\|([0-9][0-9,]*\.?[0-9]*)\|",
+             r"\|GRAM 22K\|([0-9][0-9,]*\.?[0-9]*)\|"],
+        21: [r"\|21K Gold/gram\|[^|]*\|([0-9][0-9,]*\.?[0-9]*)\|",
+             r"\|GRAM 21K\|([0-9][0-9,]*\.?[0-9]*)\|"],
+        18: [r"\|18K Gold/gram\|[^|]*\|([0-9][0-9,]*\.?[0-9]*)\|",
+             r"\|GRAM 18K\|([0-9][0-9,]*\.?[0-9]*)\|"],
+    }
     for k in (24, 22, 21, 18):
-        m = re.search(r"\|%dK Gold/gram\|[^|]*\|([0-9][0-9,]*\.?[0-9]*)\|" % k, t)
-        if m:
+        for pat in pats[k]:
+            m = re.search(pat, t)
+            if not m:
+                continue
             try:
                 v = float(m.group(1).replace(",", ""))
-                if v > 1:
-                    out["%dk" % k] = v
             except ValueError:
-                pass
+                continue
+            if v > 1:
+                out["%dk" % k] = v
+                break
     if not out:
         raise ValueError("no table for %s" % country)
     return out

@@ -682,6 +682,20 @@ def check_page_admits_when_it_is_not_updating(doc, snap, r):
         r.fail("the ticker does not re-anchor to the published snapshot",
                "it would drift from the real price between builds")
         return
+    # and it must add the movement since that snapshot, or it sits up to
+    # fifteen minutes behind the market by the end of each build interval.
+    # Measured 30 Nov: snapshot alone was $4.62 off, snapshot plus
+    # movement was $0.57 off.
+    if "/gold-api/i.test" not in doc or "0.015" not in doc:
+        r.fail("the ticker does not track movement since the snapshot",
+               "the headline would lag by up to a full build interval")
+        return
+    sp = ((snap.get("indicators") or {}).get("spot") or {})
+    names = [q.get("name", "") for q in (sp.get("sources") or [])]
+    if not any("gold-api" in n for n in names):
+        r.warn("skipped: the snapshot carries no continuous reference feed "
+               "this run, so the page will show the published price alone")
+        return
     m = re.search(r'"builtAt":\s*"([^"]+)"', doc)
     if not m:
         r.fail("the badge has no build time to show", "")

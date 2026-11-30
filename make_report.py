@@ -1521,35 +1521,67 @@ def live_block(snap):
   }
 
   function pullSpot(){
-    // Re-anchor against the server's own published price instead of trusting
-    // a build-time offset. gold-api is coarse and drifts: at 07:06 on 30 Nov
-    // it read 3686.05 against a true spot of 3660.32, and the frozen
-    // adjustment of -31.01 put the headline $5 under the real market. The
-    // snapshot is same-origin, so this always works wherever the page itself
-    // loaded from, and the robot refreshes it continuously.
-    fetch('data.json?t=' + Date.now(), {cache:'no-store'})
-      .then(function(r){ return r.json(); })
-      .then(function(j){
-        var sp = j && j.indicators && j.indicators.spot;
-        if (sp && sp.price > 100){
-          C.adjGa = null;            // the server price supersedes the offset
-          setSpot(parseFloat(sp.price));
-          stampLive(true);
+    // Two problems had to be solved together.
+    //
+    // The browser is not allowed to read the bank feed directly - that
+    // server sends no cross-origin header - so the only trustworthy spot
+    // price it can see is the one this site publishes itself. But that
+    // snapshot is only rewritten every fifteen minutes, and gold moves in
+    // between; anchoring on it alone leaves the headline a few dollars
+    // behind by the end of each interval.
+    //
+    // gold-api can be read from the browser and updates continuously, but
+    // it is coarse: it ran about $27 above the bank feed this morning. The
+    // old code froze that gap at build time, and a frozen gap goes wrong
+    // within minutes - that is what put the headline $5 under the market.
+    //
+    // The snapshot records both numbers taken at the same instant, so the
+    // gap can be re-measured every time the snapshot refreshes instead of
+    // once per build. Live price = published spot + (gold-api now -
+    // gold-api when that spot was published). The coarse feed supplies the
+    // movement, the bank feed supplies the level.
+    var snap = fetch('data.json?t=' + Date.now(), {cache:'no-store'})
+                 .then(function(r){ return r.json(); });
+    var live = fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
+                 .then(function(r){ return r.json(); })
+                 .catch(function(){ return null; });
+
+    snap.then(function(j){
+      var sp = j && j.indicators && j.indicators.spot;
+      if (!sp || !(sp.price > 100)) throw new Error('no spot in snapshot');
+      C.adjGa = null;                  // the published price supersedes it
+      var ref = null, src = sp.sources || [];
+      for (var i = 0; i < src.length; i++){
+        if (/gold-api/i.test(src[i].name || '') && src[i].price > 100){
+          ref = parseFloat(src[i].price);
         }
-      })
-      .catch(function(){
-        // Same-origin snapshot unavailable - fall back to the coarse anchor.
-        fetch('https://api.gold-api.com/price/XAU', {cache:'no-store'})
-          .then(function(r){ return r.json(); })
-          .then(function(j){
-            if (C.adjGa !== null) setSpot(parseFloat(j.price) + C.adjGa);
-            stampLive(true);
-          })
-          .catch(function(){ stampLive(false); });
+      }
+      return live.then(function(g){
+        var base = parseFloat(sp.price), shown = base;
+        var now = g && parseFloat(g.price);
+        if (ref && now > 100){
+          var d = now - ref;
+          // A sane tick, not a feed glitch: cap the correction at 1.5%.
+          if (Math.abs(d) / base < 0.015) shown = base + d;
+        }
+        setSpot(shown);
+        stampLive(true);
       });
+    }).catch(function(){
+      // Same-origin snapshot unreachable - last resort is the coarse feed
+      // plus whatever offset the build recorded.
+      live.then(function(g){
+        if (g && C.adjGa !== null && parseFloat(g.price) > 100){
+          setSpot(parseFloat(g.price) + C.adjGa);
+          stampLive(true);
+        } else {
+          stampLive(false);
+        }
+      }).catch(function(){ stampLive(false); });
+    });
   }
 
-  function closedText(){
+function closedText(){
     var secs = C.nextChange - Math.floor(Date.now()/1000);
     if (secs < 0) return '';
     var h = Math.floor(secs/3600), m = Math.floor((secs%3600)/60);

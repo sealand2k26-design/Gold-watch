@@ -33,10 +33,10 @@
  "deltas": {
   "_date": "2026-11-27",
   "brent": {
-   "base": 90.84,
-   "diff": 3.82,
-   "now": 94.66,
-   "pct": 4.21
+   "base": 90.64,
+   "diff": 3.89,
+   "now": 94.53,
+   "pct": 4.29
   },
   "core_pce": {
    "base": 3.26,
@@ -64,8 +64,8 @@
   },
   "dxy": {
    "base": 103.713,
-   "diff": 1.017,
-   "now": 104.73,
+   "diff": 1.016,
+   "now": 104.729,
    "pct": 0.98
   },
   "fedfunds": {
@@ -76,9 +76,9 @@
   },
   "gold": {
    "base": 3655.08,
-   "diff": -49.97,
-   "now": 3605.11,
-   "pct": -1.37
+   "diff": -69.44,
+   "now": 3585.64,
+   "pct": -1.9
   },
   "ndx": {
    "base": -16.5818,
@@ -128,15 +128,15 @@
   },
   "silver": {
    "base": 44.43,
-   "diff": -1.05,
-   "now": 43.38,
-   "pct": -2.36
+   "diff": -1.335,
+   "now": 43.095,
+   "pct": -3.0
   }
  },
  "forecast": {
-  "actual": 3605.11,
-  "error_pct": 0.7,
-  "expected_today": 3580,
+  "actual": 3585.64,
+  "error_pct": 0.49,
+  "expected_today": 3568,
   "invalidation": 3268,
   "key_bet": "Gold trades below $3,400 before it trades above $4,000 (70%)",
   "locked_on": "2026-11-27",
@@ -183,7 +183,7 @@
    }
   ]
  },
- "generated": "2026-12-01 23:08:38 UTC",
+ "generated": "2026-12-02 00:47:05 UTC",
  "indicators": {
   "bill1m": {
    "change": 0.010000000000000675,
@@ -192,15 +192,15 @@
    "value": 4.28
   },
   "brent": {
-   "asof": "2026-12-01 21:59 UTC",
-   "change_pct": -0.137,
+   "asof": "2026-12-02 00:36 UTC",
+   "change_pct": -0.274,
    "contract": "February 2027",
-   "drawdown_pct": -13.599852035981552,
-   "next_price": 92.0,
+   "drawdown_pct": -13.718508482583303,
+   "next_price": 91.82,
    "peak": 109.55999755859375,
    "peak_date": "30 Oct 2026",
-   "price": 94.66,
-   "roll_gap_pct": 2.89,
+   "price": 94.53,
+   "roll_gap_pct": 2.95,
    "symbol": "BZG27.NYM",
    "trough": 59.38999938964844
   },
@@ -229,12 +229,12 @@
    "value": 5.31
   },
   "dxy": {
-   "asof": "2026-12-01 22:57 UTC",
-   "change_pct": 0.328,
-   "drawdown_pct": -3.20532176356636e-06,
-   "peak": 104.7300033569336,
+   "asof": "2026-12-01 23:04 UTC",
+   "change_pct": 0.008,
+   "drawdown_pct": 3.5550274057882802e-06,
+   "peak": 104.72899627685547,
    "peak_date": "01 Dec 2026",
-   "price": 104.73,
+   "price": 104.729,
    "trough": 96.22000122070312
   },
   "fedfunds": {
@@ -244,29 +244,29 @@
    "value": 3.89
   },
   "fedodds": {
-   "asof": "2026-12-01T23:08:35Z",
+   "asof": "2026-12-02T00:47:02Z",
    "each": {
     "Kalshi": 97.5,
-    "Polymarket": 98.8
+    "Polymarket": 98.7
    },
    "meeting": "2026-12-09",
    "n_ok": 2,
    "source": "Kalshi and Polymarket (median of 2)",
-   "spread": 1.3,
+   "spread": 1.2,
    "their_date": "2026-12-09",
    "unit": "%",
-   "value": 98.2
+   "value": 98.1
   },
   "fxlive": {
-   "asof": "2026-12-01T23:08:35Z",
-   "inr": 92.5,
+   "asof": "2026-12-02T00:47:02Z",
+   "inr": 92.5722,
    "n_ok": 3,
    "n_tried": 3,
    "sar": 3.75,
    "sources": [
     {
      "name": "open.er-api.com",
-     "price": 92.3848,
+     "price": 92.5932,
      "used": true
     },
     {
@@ -280,8 +280,8 @@
      "used": true
     }
    ],
-   "spread": 0.1874,
-   "spread_pct": 0.203
+   "spread": 0.0932,
+   "spread_pct": 0.101
   },
   "gld": {
    "asof": "2026-12-01 21:00 UTC",
@@ -293,20 +293,20 @@
    "trough": 322.8699951171875
   },
   "gldt": {
-   "asof": "2026-12-01T23:08:36Z",
+   "asof": "2026-12-02T00:47:03Z",
    "aum_usd": 121222175228.38,
    "source": "State Street (GLD net assets) / live spot",
    "their_date": "Nov 30 2026",
    "unit": "tonnes",
-   "value": 1045.9
+   "value": 1051.5
   },
   "gold": {
-   "asof": "2026-12-01 21:59 UTC",
-   "change_pct": 0.119,
-   "drawdown_pct": -31.70878334291063,
+   "asof": "2026-12-02 00:36 UTC",
+   "change_pct": -0.24,
+   "drawdown_pct": -31.95321776376474,
    "peak": 5318.39990234375,
    "peak_date": "29 Jan 2026",
-   "price": 3632.0,
+   "price": 3619.0,
    "series": [
     5008.2001953125,
     4896.2001953125,
@@ -487,430 +487,70 @@
     3535.800048828125,
     3639.60009765625,
     3665.800048828125,
-    3632.0
+    3619.0
    ],
    "trough": 2608.10009765625
   },
   "inretail": {
-   "asof": "2026-12-01T23:08:35Z",
+   "asof": "2026-12-02T00:47:03Z",
    "each": {
     "bankbazaar.com": {
      "22": 11650.0,
      "24": 12233.0
     },
     "goodreturns.in": {
-     "22": 11550.0,
-     "24": 12600.0
+     "22": 11549.0,
+     "24": 12599.0
     }
    },
    "n_ok": 2,
    "rates": {
-    "22": 11600.0,
-    "24": 12416.5
+    "22": 11599.5,
+    "24": 12416.0
    },
    "sources": [
     "bankbazaar.com",
     "goodreturns.in"
    ],
    "spread_pct": {
-    "22": 0.866,
-    "24": 3.0
+    "22": 0.875,
+    "24": 2.992
    },
    "their_dates": {
     "bankbazaar.com": "02 Dec 2026",
-    "goodreturns.in": "Dec 01, 2026"
+    "goodreturns.in": "Dec 02, 2026"
    }
   },
   "intraday": {
-   "asof": "2026-12-01T23:08:37Z",
-   "change_pct": -0.36,
-   "change_usd": -12.85,
-   "high": 3674.07,
-   "last": 3605.11,
-   "low": 3587.31,
-   "n": 278,
-   "offset": 7.95,
-   "open": 3617.96,
+   "asof": "2026-12-02T00:47:04Z",
+   "change_pct": -0.3,
+   "change_usd": -10.9,
+   "high": 3603.9,
+   "last": 3585.64,
+   "low": 3585.64,
+   "n": 10,
+   "offset": 8.74,
+   "open": 3596.54,
    "points": [
     [
-     1796083200,
-     3616.99
+     1796169600,
+     3603.9
     ],
     [
-     1796084100,
-     3608.2
+     1796170500,
+     3598.78
     ],
     [
-     1796085000,
-     3609.16
+     1796171400,
+     3597.66
     ],
     [
-     1796085900,
-     3609.05
-    ],
-    [
-     1796086800,
-     3610.11
-    ],
-    [
-     1796087700,
-     3607.62
-    ],
-    [
-     1796088600,
-     3598.24
-    ],
-    [
-     1796089500,
-     3597.15
-    ],
-    [
-     1796090400,
-     3590.85
-    ],
-    [
-     1796091300,
-     3600.81
-    ],
-    [
-     1796092200,
-     3605.11
-    ],
-    [
-     1796093100,
-     3616.72
-    ],
-    [
-     1796094000,
-     3613.75
-    ],
-    [
-     1796094900,
-     3614.42
-    ],
-    [
-     1796095800,
-     3618.14
-    ],
-    [
-     1796096700,
-     3630.45
-    ],
-    [
-     1796097600,
-     3638.15
-    ],
-    [
-     1796098500,
-     3630.15
-    ],
-    [
-     1796099400,
-     3636.71
-    ],
-    [
-     1796100300,
-     3638.16
-    ],
-    [
-     1796101200,
-     3639.31
-    ],
-    [
-     1796102100,
-     3633.18
-    ],
-    [
-     1796103000,
-     3636.99
-    ],
-    [
-     1796103900,
-     3634.42
-    ],
-    [
-     1796104800,
-     3626.26
-    ],
-    [
-     1796105700,
-     3633.19
-    ],
-    [
-     1796106600,
-     3636.03
-    ],
-    [
-     1796107500,
-     3644.44
-    ],
-    [
-     1796108400,
-     3644.97
-    ],
-    [
-     1796109300,
-     3638.96
-    ],
-    [
-     1796110200,
-     3639.6
-    ],
-    [
-     1796111100,
-     3641.91
-    ],
-    [
-     1796112000,
-     3645.21
-    ],
-    [
-     1796112900,
-     3642.8
-    ],
-    [
-     1796113800,
-     3646.01
-    ],
-    [
-     1796114700,
-     3646.74
-    ],
-    [
-     1796115600,
-     3652.38
-    ],
-    [
-     1796116500,
-     3652.96
-    ],
-    [
-     1796117400,
-     3655.99
-    ],
-    [
-     1796118300,
-     3653.0
-    ],
-    [
-     1796119200,
-     3645.59
-    ],
-    [
-     1796120100,
-     3653.31
-    ],
-    [
-     1796121000,
-     3654.87
-    ],
-    [
-     1796121900,
-     3649.87
-    ],
-    [
-     1796122800,
-     3652.96
-    ],
-    [
-     1796123700,
-     3662.23
-    ],
-    [
-     1796124600,
-     3662.68
-    ],
-    [
-     1796125500,
-     3662.83
-    ],
-    [
-     1796126400,
-     3659.11
-    ],
-    [
-     1796127300,
-     3664.86
-    ],
-    [
-     1796128200,
-     3674.07
-    ],
-    [
-     1796129100,
-     3660.98
-    ],
-    [
-     1796130000,
-     3664.88
-    ],
-    [
-     1796130900,
-     3659.52
-    ],
-    [
-     1796131800,
-     3651.14
-    ],
-    [
-     1796132700,
-     3647.56
-    ],
-    [
-     1796133600,
-     3640.74
-    ],
-    [
-     1796134500,
-     3639.99
-    ],
-    [
-     1796135400,
-     3631.59
-    ],
-    [
-     1796136300,
-     3644.68
-    ],
-    [
-     1796137200,
-     3632.0
-    ],
-    [
-     1796138100,
-     3614.39
-    ],
-    [
-     1796139000,
-     3612.88
-    ],
-    [
-     1796139900,
-     3611.96
-    ],
-    [
-     1796140800,
-     3600.97
-    ],
-    [
-     1796141700,
-     3599.32
-    ],
-    [
-     1796142600,
-     3604.48
-    ],
-    [
-     1796143500,
-     3609.37
-    ],
-    [
-     1796144400,
-     3612.7
-    ],
-    [
-     1796145300,
-     3603.72
-    ],
-    [
-     1796146200,
-     3604.99
-    ],
-    [
-     1796147100,
-     3603.5
-    ],
-    [
-     1796148000,
-     3599.69
-    ],
-    [
-     1796148900,
-     3600.97
-    ],
-    [
-     1796149800,
-     3602.98
-    ],
-    [
-     1796150700,
-     3610.88
-    ],
-    [
-     1796151600,
-     3613.25
-    ],
-    [
-     1796152500,
-     3610.29
-    ],
-    [
-     1796153400,
-     3611.33
-    ],
-    [
-     1796154300,
-     3611.84
-    ],
-    [
-     1796155200,
-     3617.65
-    ],
-    [
-     1796156100,
-     3614.43
-    ],
-    [
-     1796157000,
-     3615.62
-    ],
-    [
-     1796157900,
-     3618.21
-    ],
-    [
-     1796158800,
-     3610.7
-    ],
-    [
-     1796159700,
-     3606.23
-    ],
-    [
-     1796160600,
-     3606.09
-    ],
-    [
-     1796161500,
-     3606.67
-    ],
-    [
-     1796162400,
-     3607.31
-    ],
-    [
-     1796163300,
-     3607.32
-    ],
-    [
-     1796164200,
-     3606.09
-    ],
-    [
-     1796165100,
-     3603.42
-    ],
-    [
-     1796166000,
-     3605.02
-    ],
-    [
-     1796166300,
-     3605.11
+     1796172300,
+     3585.64
     ]
    ],
-   "range_pct": 2.42,
-   "range_usd": 86.76,
+   "range_pct": 0.51,
+   "range_usd": 18.26,
    "source": "Kraken PAXG 5-minute candles, shifted to bank spot"
   },
   "ndx": {
@@ -942,14 +582,14 @@
   },
   "published": {
    "india": {
-    "asof": "2026-12-01T23:08:36Z",
+    "asof": "2026-12-02T00:47:04Z",
     "each": [
      {
       "rows": {
-       "18k": 8068.49,
-       "21k": 9413.23,
-       "22k": 9854.31,
-       "24k": 10757.98
+       "18k": 8023.45,
+       "21k": 9360.69,
+       "22k": 9799.3,
+       "24k": 10697.93
       },
       "source": "livepriceofgold.com"
      }
@@ -958,22 +598,22 @@
      "18k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 8068.49
+      "value": 8023.45
      },
      "21k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 9413.23
+      "value": 9360.69
      },
      "22k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 9854.31
+      "value": 9799.3
      },
      "24k": {
       "n": 1,
       "spread_pct": 0.0,
-      "value": 10757.98
+      "value": 10697.93
      }
     },
     "sources": [
@@ -981,23 +621,23 @@
     ]
    },
    "ksa": {
-    "asof": "2026-12-01T23:08:36Z",
+    "asof": "2026-12-02T00:47:04Z",
     "each": [
      {
       "rows": {
-       "18k": 326.09,
-       "21k": 380.43,
-       "22k": 398.55,
-       "24k": 434.74
+       "18k": 324.34,
+       "21k": 378.4,
+       "22k": 396.42,
+       "24k": 432.41
       },
       "source": "goldpricetoday-saudi.com"
      },
      {
       "rows": {
-       "18k": 326.29,
-       "21k": 380.68,
-       "22k": 398.51,
-       "24k": 435.06
+       "18k": 324.47,
+       "21k": 378.55,
+       "22k": 396.29,
+       "24k": 432.63
       },
       "source": "livepriceofgold.com"
      }
@@ -1005,23 +645,23 @@
     "karats": {
      "18k": {
       "n": 2,
-      "spread_pct": 0.061,
-      "value": 326.19
+      "spread_pct": 0.04,
+      "value": 324.4
      },
      "21k": {
       "n": 2,
-      "spread_pct": 0.066,
-      "value": 380.56
+      "spread_pct": 0.04,
+      "value": 378.48
      },
      "22k": {
       "n": 2,
-      "spread_pct": 0.01,
-      "value": 398.53
+      "spread_pct": 0.033,
+      "value": 396.36
      },
      "24k": {
       "n": 2,
-      "spread_pct": 0.074,
-      "value": 434.9
+      "spread_pct": 0.051,
+      "value": 432.52
      }
     },
     "sources": [
@@ -1037,14 +677,14 @@
    "value": 2.78
   },
   "retail": {
-   "asof": "2026-12-01T23:08:36Z",
+   "asof": "2026-12-02T00:47:03Z",
    "cities": "Dammam, Khobar, Jubail, Hofuf",
    "name": "Sona Gold & Diamonds",
    "premium_pct": {
-    "18": 3.68,
-    "21": 3.6,
-    "22": 3.66,
-    "24": 5.83
+    "18": 4.25,
+    "21": 4.16,
+    "22": 4.22,
+    "24": 6.41
    },
    "rates": {
     "18": 338.0,
@@ -1057,33 +697,33 @@
    "url": "https://sonagoldanddiamonds.com/"
   },
   "session": {
-   "asof": "2026-12-01T23:08:34Z",
+   "asof": "2026-12-02T00:47:02Z",
    "next_change": "2026-12-04T22:00:00Z",
    "next_change_epoch": 1796421600,
    "open": true
   },
   "silver": {
-   "asof": "2026-12-01 21:59 UTC",
-   "change_pct": 0.247,
-   "drawdown_pct": -62.30448443710941,
+   "asof": "2026-12-02 00:36 UTC",
+   "change_pct": -0.411,
+   "drawdown_pct": -62.55213823921692,
    "peak": 115.08000183105469,
    "peak_date": "26 Jan 2026",
-   "price": 43.38,
+   "price": 43.095,
    "trough": 40.051998138427734
   },
   "spot": {
-   "ask": 3605.37,
-   "asof": "2026-12-01T23:08:35Z",
+   "ask": 3586.14,
+   "asof": "2026-12-02T00:47:03Z",
    "basis": "live",
-   "bid": 3604.86,
+   "bid": 3585.64,
    "n_ok": 1,
    "n_tried": 3,
-   "price": 3605.11,
+   "price": 3585.64,
    "sources": [
     {
      "grade": "live",
      "name": "Swissquote bank feed",
-     "price": 3605.11,
+     "price": 3585.64,
      "used": true
     },
     {
@@ -1095,52 +735,52 @@
     {
      "grade": "coarse",
      "name": "gold-api.com",
-     "price": 3605.45,
+     "price": 3586.78,
      "used": false
     }
    ],
    "spread_pct": 0.0,
    "spread_usd": 0.0,
-   "token_check": 3598.45
+   "token_check": 3579.35
   },
   "spotchg": {
-   "asof": "2026-12-01T23:08:34Z",
-   "change_pct": -0.36
+   "asof": "2026-12-02T00:47:02Z",
+   "change_pct": -0.3
   },
   "spotsess": {
-   "asof": "2026-12-01T23:08:35Z",
-   "basis": "live price against the 2026-11-30 close",
-   "last_session_pct": 0.18,
+   "asof": "2026-12-02T00:47:02Z",
+   "basis": "live price against the 2026-12-01 close",
+   "last_session_pct": -1.42,
    "live_vs_close": true,
-   "prev_close": 3661.51,
-   "prior_close": 3655.08,
-   "prior_date": "2026-11-27",
-   "session_pct": -1.54,
+   "prev_close": 3609.56,
+   "prior_close": 3661.51,
+   "prior_date": "2026-11-30",
+   "session_pct": -0.66,
    "source": "currency-api dated XAU/USD",
-   "their_date": "2026-11-30"
+   "their_date": "2026-12-01"
   },
   "token": {
-   "asof": "2026-12-01T23:08:35Z",
+   "asof": "2026-12-02T00:47:02Z",
    "n_ok": 3,
-   "price": 3598.45,
+   "price": 3580.05,
    "venues": [
     {
      "name": "Kraken PAXG",
-     "price": 3597.0
+     "price": 3578.25
     },
     {
      "name": "Kraken XAUT",
-     "price": 3598.45
+     "price": 3580.05
     },
     {
      "name": "OKX PAXG",
-     "price": 3601.2
+     "price": 3582.0
     }
    ]
   },
   "usdinr": {
    "asof": "2026-12-01 22:27 UTC",
-   "change_pct": 0.2167,
+   "change_pct": 0.0,
    "drawdown_pct": -2.544648659564286,
    "peak": 94.90499877929688,
    "peak_date": "02 Nov 2026",
@@ -1149,20 +789,20 @@
   },
   "usdsar": {
    "asof": "2026-12-01 22:36 UTC",
-   "change_pct": 0.0347,
-   "drawdown_pct": -5.590416907175211e-07,
-   "peak": 3.753000020980835,
-   "peak_date": "01 Dec 2026",
+   "change_pct": 0.0,
+   "drawdown_pct": 0.021323804553685655,
+   "peak": 3.75219988822937,
+   "peak_date": "16 Nov 2026",
    "price": 3.753,
    "trough": 3.625933885574341
   }
  },
  "local": {
   "basis": "spot",
-  "futures_usd_oz": 3632.0,
+  "futures_usd_oz": 3619.0,
   "fx": {
-   "inr_asof": "2026-12-01T23:08:35Z",
-   "usdinr": 92.5,
+   "inr_asof": "2026-12-02T00:47:02Z",
+   "usdinr": 92.5722,
    "usdsar": 3.75,
    "usdsar_market": 3.753
   },
@@ -1179,60 +819,60 @@
     "premium_entered": "2026-11-04",
     "premium_label": "Sona Gold & Diamonds counter rate",
     "premium_measured": true,
-    "premium_pct": 4.14,
+    "premium_pct": 4.71,
     "premium_source": "Sona Gold & Diamonds",
     "premium_stamp": "01-12-26",
     "rows": [
      {
       "basis": "published",
-      "computed": 434.65,
-      "gap_pct": 0.057,
+      "computed": 432.3,
+      "gap_pct": 0.05,
       "karat": "24k",
       "n_sources": 2,
-      "prem_measured": 5.77,
-      "published": 434.9,
+      "prem_measured": 6.35,
+      "published": 432.52,
       "purity": 1.0,
       "purity_pct": 100.0,
-      "raw": 434.9,
+      "raw": 432.52,
       "with_premium": 460.0
      },
      {
       "basis": "published",
-      "computed": 398.43,
-      "gap_pct": 0.025,
+      "computed": 396.28,
+      "gap_pct": 0.021,
       "karat": "22k",
       "n_sources": 2,
-      "prem_measured": 3.63,
-      "published": 398.53,
+      "prem_measured": 4.2,
+      "published": 396.36,
       "purity": 0.9166666666666666,
       "purity_pct": 91.7,
-      "raw": 398.53,
+      "raw": 396.36,
       "with_premium": 413.0
      },
      {
       "basis": "published",
-      "computed": 380.32,
-      "gap_pct": 0.063,
+      "computed": 378.27,
+      "gap_pct": 0.057,
       "karat": "21k",
       "n_sources": 2,
-      "prem_measured": 3.53,
-      "published": 380.56,
+      "prem_measured": 4.1,
+      "published": 378.48,
       "purity": 0.875,
       "purity_pct": 87.5,
-      "raw": 380.56,
+      "raw": 378.48,
       "with_premium": 394.0
      },
      {
       "basis": "published",
-      "computed": 325.99,
-      "gap_pct": 0.062,
+      "computed": 324.23,
+      "gap_pct": 0.053,
       "karat": "18k",
       "n_sources": 2,
-      "prem_measured": 3.62,
-      "published": 326.19,
+      "prem_measured": 4.19,
+      "published": 324.4,
       "purity": 0.75,
       "purity_pct": 75.0,
-      "raw": 326.19,
+      "raw": 324.4,
       "with_premium": 338.0
      }
     ],
@@ -1240,8 +880,8 @@
    },
    {
     "currency": "INR",
-    "fx_label": "1 USD = 92.50 INR",
-    "fx_rate": 92.5,
+    "fx_label": "1 USD = 92.57 INR",
+    "fx_rate": 92.5722,
     "grams": 1,
     "key": "india",
     "label": "India",
@@ -1250,49 +890,49 @@
     "premium_entered": "2026-11-04",
     "premium_label": "Indian market rate (bankbazaar.com, goodreturns.in)",
     "premium_measured": true,
-    "premium_pct": 16.92,
+    "premium_pct": 17.45,
     "premium_source": "bankbazaar.com, goodreturns.in",
     "premium_spread_pct": {
-     "22": 0.866,
-     "24": 3.0
+     "22": 0.875,
+     "24": 2.992
     },
     "rows": [
      {
       "basis": "computed",
-      "computed": 10721.4,
+      "computed": 10671.82,
       "gap_pct": 0.0,
       "karat": "24k",
       "n_sources": 0,
-      "prem_measured": 15.81,
-      "published": 10757.98,
+      "prem_measured": 16.34,
+      "published": 10697.93,
       "purity": 1.0,
       "purity_pct": 100.0,
-      "raw": 10721.4,
-      "with_premium": 12416.5
+      "raw": 10671.82,
+      "with_premium": 12416.0
      },
      {
       "basis": "computed",
-      "computed": 9827.95,
+      "computed": 9782.5,
       "gap_pct": 0.0,
       "karat": "22k",
       "n_sources": 0,
-      "prem_measured": 18.03,
-      "published": 9854.31,
+      "prem_measured": 18.57,
+      "published": 9799.3,
       "purity": 0.9166666666666666,
       "purity_pct": 91.7,
-      "raw": 9827.95,
-      "with_premium": 11600.0
+      "raw": 9782.5,
+      "with_premium": 11599.5
      }
     ],
     "unit": "per gram"
    }
   ],
   "next_buy": {
-   "india_10g_24k": 102601.07,
+   "india_10g_24k": 102681.15,
    "ksa_gram_24k": 415.95,
    "usd_oz": 3450.0
   },
-  "world_usd_oz": 3605.11
+  "world_usd_oz": 3585.64
  },
  "manual": {
   "cb_buying_tonnes_q": {
@@ -1327,7 +967,7 @@
   "events": [
    {
     "date": "2026-11-29",
-    "days": -2,
+    "days": -3,
     "key": true,
     "label": "OPEC+ ministers meet",
     "status": "past",
@@ -1337,28 +977,28 @@
    },
    {
     "date": "2026-11-30",
-    "days": -1,
+    "days": -2,
     "label": "January Brent expires",
     "status": "past",
     "why": "The oil price quoted everywhere steps down to the February contract, about $4.60 lower. That is the contract changing, not oil getting cheaper."
    },
    {
     "date": "2026-12-02",
-    "days": 1,
+    "days": 0,
     "label": "US crude stockpiles",
-    "status": "upcoming",
+    "status": "today",
     "why": "Weekly EIA figures. A big build points to the 2027 oil surplus forecasters expect."
    },
    {
     "date": "2026-12-08",
-    "days": 7,
+    "days": 6,
     "label": "EIA oil outlook",
     "status": "upcoming",
     "why": "The US government's own Brent forecast for 2027. Cheaper oil eventually lets the Fed stop raising rates."
    },
    {
     "date": "2026-12-09",
-    "days": 8,
+    "days": 7,
     "key": true,
     "label": "FOMC decision",
     "status": "upcoming",
@@ -1367,21 +1007,21 @@
    },
    {
     "date": "2026-12-10",
-    "days": 9,
+    "days": 8,
     "label": "November CPI",
     "status": "upcoming",
     "why": "First read on whether oil pass-through is fading."
    },
    {
     "date": "2026-12-19",
-    "days": 18,
+    "days": 17,
     "label": "November core PCE",
     "status": "upcoming",
     "why": "Warsh's preferred gauge. Feeds straight into the engine."
    },
    {
     "date": "2027-01-27",
-    "days": 57,
+    "days": 56,
     "key": true,
     "label": "FOMC decision",
     "status": "upcoming",
@@ -1389,7 +1029,7 @@
    },
    {
     "date": "2027-02-15",
-    "days": 76,
+    "days": 75,
     "key": true,
     "label": "Forecast low",
     "status": "upcoming",
@@ -1484,14 +1124,14 @@
  "plain": {
   "action": {
    "label": "HOLD \u2014 NOTHING TO DO",
-   "text": "$3,605 sits inside the normal range. Nothing in the plan triggers here, so just wait. The next real decision point is the Fed meeting on 9 December.",
+   "text": "$3,586 sits inside the normal range. Nothing in the plan triggers here, so just wait. The next real decision point is the Fed meeting on 9 December.",
    "tone": "neutral"
   },
-  "headline": "Gold is $3,605 an ounce and dropped 1.5% today.",
+  "headline": "Gold is $3,586 an ounce and fell 0.7% today.",
   "lines": [
    {
     "icon": "=",
-    "text": "That is almost exactly where the plan expected it ($3,580). Nothing surprising yet.",
+    "text": "That is almost exactly where the plan expected it ($3,568). Nothing surprising yet.",
     "tone": "neutral"
    },
    {
@@ -1657,7 +1297,7 @@
    "key": "brent",
    "label": "Brent crude",
    "tone": "neutral",
-   "value": "$94.66",
+   "value": "$94.53",
    "verdict": "$85\u2013100 \u2014 neutral, premium deflating",
    "weights": {}
   },

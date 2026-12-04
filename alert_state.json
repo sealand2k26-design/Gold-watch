@@ -1,1 +1,6 @@
-{}
+{
+ "dont_chase": {
+  "armed": false,
+  "fired_at": 1796424768.8593092
+ }
+}
